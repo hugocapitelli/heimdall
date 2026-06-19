@@ -1,0 +1,285 @@
+import Commander
+import Foundation
+import HeimdallCore
+import HeimdallFoundation
+
+/// Presses key combinations like Cmd+C, Ctrl+A, etc. using the UIAutomationService.
+@available(macOS 14.0, *)
+@MainActor
+struct HotkeyCommand: ErrorHandlingCommand, OutputFormattable {
+    @Argument(help: "Keys to press (comma-, plus-, or space-separated)")
+    var keysArgument: String?
+
+    @Option(name: .customLong("keys"), help: "Keys to press (comma-, plus-, or space-separated)")
+    var keysOption: String?
+
+    @OptionGroup var target: InteractionTargetOptions
+
+    @Option(help: "Delay between key press and release in milliseconds")
+    var holdDuration: Int = 50
+
+    @Option(help: "Snapshot ID, or 'latest' (uses latest if not specified)")
+    var snapshot: String?
+
+    @Flag(name: .customLong("focus-background"), help: "Send the hotkey to the target process without focusing it")
+    var focusBackground = false
+
+    @Flag(help: "Focus target and send a foreground/global hotkey")
+    var foreground = false
+
+    @OptionGroup var focusOptions: FocusCommandOptions
+    @RuntimeStorage private var runtime: CommandRuntime?
+
+    private var resolvedRuntime: CommandRuntime {
+        guard let runtime else {
+            preconditionFailure("CommandRuntime must be configured before accessing runtime resources")
+        }
+        return runtime
+    }
+
+    private var services: any HeimdallServiceProviding {
+        self.resolvedRuntime.services
+    }
+
+    private var logger: Logger {
+        self.resolvedRuntime.logger
+    }
+
+    var outputLogger: Logger {
+        self.logger
+    }
+
+    var jsonOutput: Bool {
+        self.resolvedRuntime.configuration.jsonOutput
+    }
+
+    /// Keys after resolving positional/option input and trimming whitespace. Nil when missing/empty.
+    var resolvedKeys: String? {
+        let raw = self.keysArgument ?? self.keysOption
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+
+    @MainActor
+    mutating func run(using runtime: CommandRuntime) async throws {
+        self.runtime = runtime
+        self.focusOptions.focusBackground = self.focusBackground || self.focusOptions.focusBackground
+        let startTime = Date()
+        self.logger.setJsonOutputMode(self.jsonOutput)
+
+        do {
+            try self.target.validate()
+            // Parse key names - support both comma-separated and space-separated
+            guard let keysString = self.resolvedKeys else {
+                throw ValidationError("No keys specified")
+            }
+
+            let keyNames = Self.parseKeyNames(keysString)
+
+            guard !keyNames.isEmpty else {
+                throw ValidationError("No keys specified")
+            }
+
+            // Convert key names to comma-separated format for the service
+            let keysCsv = keyNames.joined(separator: ",")
+
+            let observation = await InteractionObservationContext.resolve(
+                explicitSnapshot: self.snapshot,
+                fallbackToLatest: false,
+                snapshots: self.services.snapshots
+            )
+            try await observation.validateIfExplicit(using: self.services.snapshots)
+
+            let deliveryMode: String
+            let targetPID: pid_t?
+
+            let backgroundPID = try await self.backgroundProcessIdentifier(snapshotId: observation.snapshotId)
+            self.resolvedRuntime.beginInteractionMutation()
+
+            if let backgroundPID {
+                try self.validateBackgroundHotkeyOptions(snapshotId: observation.snapshotId)
+                try await AutomationServiceBridge.hotkey(
+                    automation: self.services.automation,
+                    keys: keysCsv,
+                    holdDuration: self.holdDuration,
+                    targetProcessIdentifier: backgroundPID
+                )
+                deliveryMode = "background"
+                targetPID = backgroundPID
+            } else {
+                try await ensureFocused(
+                    snapshotId: observation.focusSnapshotId(for: self.target),
+                    target: self.target,
+                    options: self.focusOptions,
+                    services: self.services
+                )
+
+                try await AutomationServiceBridge.hotkey(
+                    automation: self.services.automation,
+                    keys: keysCsv,
+                    holdDuration: self.holdDuration
+                )
+                deliveryMode = "foreground"
+                targetPID = nil
+            }
+
+            await InteractionObservationInvalidator.invalidateAfterMutation(
+                targets: self.resolvedRuntime.interactionMutationTargets,
+                logger: self.logger,
+                reason: "hotkey"
+            )
+
+            // Output results
+            let result = HotkeyResult(
+                success: true,
+                keys: keyNames,
+                keyCount: keyNames.count,
+                deliveryMode: deliveryMode,
+                targetPID: targetPID.map(Int.init),
+                executionTime: Date().timeIntervalSince(startTime)
+            )
+
+            output(result) {
+                if targetPID != nil {
+                    print("✅ Hotkey sent")
+                } else {
+                    print("✅ Hotkey pressed")
+                }
+                print("🎹 Keys: \(keyNames.joined(separator: " + "))")
+                if let targetPID {
+                    print("🎯 Mode: background to PID \(targetPID)")
+                }
+                print("⏱️  Completed in \(String(format: "%.2f", Date().timeIntervalSince(startTime)))s")
+            }
+
+        } catch {
+            self.handleError(error)
+            throw ExitCode.failure
+        }
+    }
+
+    private func validateBackgroundHotkeyOptions(snapshotId: String?) throws {
+        if self.foreground, self.focusOptions.backgroundDeliveryExplicitlyRequested {
+            throw ValidationError("--foreground cannot be combined with --focus-background")
+        }
+
+        if snapshotId != nil {
+            return
+        }
+
+        try KeyboardDeliverySupport.validateForegroundFlags(
+            foreground: self.foreground,
+            focusOptions: self.focusOptions
+        )
+    }
+
+    private static func parseKeyNames(_ keysString: String) -> [String] {
+        keysString
+            .components(separatedBy: CharacterSet(charactersIn: ",+").union(.whitespacesAndNewlines))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { !$0.isEmpty }
+    }
+
+    private func backgroundProcessIdentifier(snapshotId: String?) async throws -> pid_t? {
+        guard self.focusOptions.focusBackground ||
+            !KeyboardDeliverySupport.shouldUseForeground(foreground: self.foreground, focusOptions: self.focusOptions)
+        else {
+            return nil
+        }
+
+        if self.target.app != nil, self.target.pid != nil {
+            throw ValidationError("Background hotkey accepts one process target: use --app or --pid")
+        }
+
+        let pid = try await KeyboardDeliverySupport.backgroundProcessIdentifier(
+            target: self.target,
+            snapshotId: snapshotId,
+            services: self.services
+        )
+        if self.focusOptions.focusBackground, pid == nil {
+            throw ValidationError("--focus-background requires --app or --pid")
+        }
+        return pid
+    }
+
+    // Error handling is provided by ErrorHandlingCommand protocol
+}
+
+// MARK: - JSON Output Structure
+
+struct HotkeyResult: Codable {
+    let success: Bool
+    let keys: [String]
+    let keyCount: Int
+    let deliveryMode: String
+    let targetPID: Int?
+    let executionTime: TimeInterval
+}
+
+// MARK: - Conformances
+
+@MainActor
+extension HotkeyCommand: ParsableCommand {
+    nonisolated(unsafe) static var commandDescription: CommandDescription {
+        MainActorCommandDescription.describe {
+            CommandDescription(
+                commandName: "hotkey",
+                abstract: "Press keyboard shortcuts and key combinations",
+                discussion: """
+                    The 'hotkey' command simulates keyboard shortcuts by pressing
+                    multiple keys simultaneously, like Cmd+C for copy or Cmd+Shift+T.
+
+                    EXAMPLES:
+                      heimdall hotkey "cmd,c"               # Copy (comma-separated, positional)
+                      heimdall hotkey "cmd+c"               # Copy (plus-separated, positional)
+                      heimdall hotkey "cmd space"           # Spotlight (space-separated, positional)
+                      heimdall hotkey --keys "cmd,c"          # Copy (comma-separated)
+                      heimdall hotkey --keys "cmd+c"          # Copy (plus-separated)
+                      heimdall hotkey --keys "cmd c"          # Copy (space-separated)
+                      heimdall hotkey --keys "cmd,v"          # Paste
+                      heimdall hotkey --keys "cmd a"          # Select all
+                      heimdall hotkey --keys "cmd,shift,t"    # Reopen closed tab
+                      heimdall hotkey --keys "cmd space"      # Spotlight
+                      heimdall hotkey "cmd,l" --app Safari
+                      heimdall hotkey "cmd,l" --app Safari --foreground
+
+                    KEY NAMES:
+                      Modifiers: cmd, shift, alt/option, ctrl, fn
+                      Letters: a-z
+                      Numbers: 0-9
+                      Special: space, return, tab, escape, delete, arrow_up, arrow_down, arrow_left, arrow_right
+                      Function: f1-f12
+
+                    Background hotkeys are used by default when --app, --pid, --window-id,
+                    or a snapshot with process metadata is available. Use --foreground
+                    when the target must receive a foreground/global hotkey.
+                """,
+
+                showHelpOnEmptyInvocation: true
+            )
+        }
+    }
+}
+
+extension HotkeyCommand: AsyncRuntimeCommand {}
+
+@MainActor
+extension HotkeyCommand: CommanderBindableCommand {
+    mutating func applyCommanderValues(_ values: CommanderBindableValues) throws {
+        self.keysArgument = values.positional.first
+        self.keysOption = values.singleOption("keys") ?? values.singleOption("keysOption")
+        guard self.resolvedKeys != nil else {
+            throw ValidationError("No keys specified. Provide keys like \"cmd,c\" or \"cmd c\".")
+        }
+        if let hold: Int = try values.decodeOption("holdDuration", as: Int.self) {
+            self.holdDuration = hold
+        }
+        self.target = try values.makeInteractionTargetOptions()
+        self.snapshot = values.singleOption("snapshot")
+        self.foreground = values.flag("foreground")
+        self.focusOptions = try values.makeFocusOptions(includeBackgroundDelivery: true)
+        self.focusBackground = self.focusOptions.focusBackground
+    }
+}

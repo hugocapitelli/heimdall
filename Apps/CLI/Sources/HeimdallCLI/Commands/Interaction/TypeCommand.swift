@@ -1,0 +1,406 @@
+import Commander
+import Foundation
+import HeimdallCore
+import HeimdallFoundation
+
+/// Types text into focused elements or sends keyboard input using the UIAutomationService.
+@available(macOS 14.0, *)
+@MainActor
+struct TypeCommand: ErrorHandlingCommand, OutputFormattable, RuntimeOptionsConfigurable {
+    @Argument(help: "Text to type")
+    var text: String?
+
+    @Option(name: .customLong("text"), help: "Text to type (alternative to positional argument)")
+    var textOption: String?
+
+    @Option(help: "Snapshot ID, or 'latest' (uses latest if not specified)")
+    var snapshot: String?
+
+    @Option(help: "Delay between keystrokes in milliseconds")
+    var delay: Int = 0
+
+    @Option(name: .customLong("wpm"), help: "Approximate human typing speed (words per minute)")
+    var wordsPerMinute: Int?
+
+    @Option(name: .customLong("profile"), help: "Typing profile: linear (default) or human")
+    var profileOption: String?
+
+    @Flag(names: [.customLong("return"), .long], help: "Press return/enter after typing")
+    var pressReturn = false
+
+    @Option(help: "Press tab N times")
+    var tab: Int?
+
+    @Flag(help: "Press escape")
+    var escape = false
+
+    @Flag(help: "Press delete/backspace")
+    var delete = false
+
+    @Flag(help: "Clear the field before typing (Cmd+A, Delete)")
+    var clear = false
+
+    @Flag(help: "Focus target and send foreground keyboard input")
+    var foreground = false
+
+    @OptionGroup var target: InteractionTargetOptions
+
+    @OptionGroup var focusOptions: FocusCommandOptions
+    @RuntimeStorage private var runtime: CommandRuntime?
+    var runtimeOptions = CommandRuntimeOptions()
+
+    private var resolvedRuntime: CommandRuntime {
+        guard let runtime else {
+            preconditionFailure("CommandRuntime must be configured before accessing runtime resources")
+        }
+        return runtime
+    }
+
+    private var services: any HeimdallServiceProviding {
+        self.resolvedRuntime.services
+    }
+
+    private var logger: Logger {
+        self.resolvedRuntime.logger
+    }
+
+    var outputLogger: Logger {
+        self.logger
+    }
+
+    var jsonOutput: Bool {
+        self.runtime?.configuration.jsonOutput ?? self.runtimeOptions.jsonOutput
+    }
+
+    private var resolvedText: String? {
+        if let primary = text, !primary.isEmpty {
+            return primary
+        }
+        return self.textOption
+    }
+
+    private static let defaultHumanWPM = 140
+
+    private var resolvedProfile: TypingProfile {
+        if let profileOption,
+           let selection = TypingProfile(rawValue: profileOption.lowercased()) {
+            return selection
+        }
+        return self.wordsPerMinute == nil ? .linear : .human
+    }
+
+    private var resolvedWordsPerMinute: Int {
+        self.wordsPerMinute ?? Self.defaultHumanWPM
+    }
+
+    private var typingCadence: TypingCadence {
+        switch self.resolvedProfile {
+        case .human:
+            .human(wordsPerMinute: self.resolvedWordsPerMinute)
+        case .linear:
+            .fixed(milliseconds: self.delay)
+        }
+    }
+
+    @MainActor
+    mutating func run(using runtime: CommandRuntime) async throws {
+        self.prepare(using: runtime)
+        try self.validate()
+        let startTime = Date()
+        do {
+            let actions = try self.buildActions()
+            let observation = await self.resolveObservationContext()
+            try await observation.validateIfExplicit(using: self.services.snapshots)
+            let targetPID = try await self.backgroundProcessIdentifier(snapshotId: observation.snapshotId)
+            self.resolvedRuntime.beginInteractionMutation()
+            if targetPID == nil {
+                self.warnIfFocusUnknown(snapshotId: observation.snapshotId)
+                try await self.focusIfNeeded(snapshotId: observation.focusSnapshotId(for: self.target))
+            }
+            let typeResult = try await self.executeTypeActions(
+                actions: actions,
+                snapshotId: observation.snapshotId,
+                targetProcessIdentifier: targetPID
+            )
+            await InteractionObservationInvalidator.invalidateAfterMutation(
+                targets: self.resolvedRuntime.interactionMutationTargets,
+                logger: self.logger,
+                reason: "type"
+            )
+            self.renderResult(typeResult, actions: actions, startTime: startTime, targetProcessIdentifier: targetPID)
+        } catch {
+            self.handleError(error)
+            throw ExitCode.failure
+        }
+    }
+
+    private mutating func prepare(using runtime: CommandRuntime) {
+        self.runtime = runtime
+        self.logger.setJsonOutputMode(self.jsonOutput)
+    }
+
+    private func buildActions() throws -> [TypeAction] {
+        var actions: [TypeAction] = []
+
+        if self.clear {
+            actions.append(.clear)
+        }
+
+        if let textToType = self.resolvedText {
+            actions.append(contentsOf: Self.processTextWithEscapes(textToType))
+        }
+
+        if let tabCount = tab {
+            actions.append(contentsOf: Array(repeating: TypeAction.key(.tab), count: tabCount))
+        }
+
+        if self.escape {
+            actions.append(.key(.escape))
+        }
+
+        if self.delete {
+            actions.append(.key(.delete))
+        }
+
+        if self.pressReturn {
+            actions.append(.key(.return))
+        }
+
+        guard !actions.isEmpty else {
+            throw ValidationError("No input specified. Provide text or key flags.")
+        }
+
+        return actions
+    }
+
+    private func resolveObservationContext() async -> InteractionObservationContext {
+        // With an explicit app/window target, `type` focuses that target and avoids reusing
+        // a potentially unrelated latest snapshot for the keystroke injection path.
+        await InteractionObservationContext.resolve(
+            explicitSnapshot: self.snapshot,
+            fallbackToLatest: !self.target.hasAnyTarget,
+            snapshots: self.services.snapshots
+        )
+    }
+
+    mutating func validate() throws {
+        try self.target.validate()
+        try KeyboardDeliverySupport.validateForegroundFlags(
+            foreground: self.foreground,
+            focusOptions: self.focusOptions
+        )
+        if let option = self.profileOption,
+           TypingProfile(rawValue: option.lowercased()) == nil {
+            throw ValidationError("--profile must be either 'human' or 'linear'")
+        }
+
+        if let wpm = self.wordsPerMinute {
+            guard (80...220).contains(wpm) else {
+                throw ValidationError("--wpm must be between 80 and 220 to stay believable")
+            }
+            guard self.resolvedProfile == .human else {
+                throw ValidationError("--wpm is only valid when --profile human")
+            }
+        }
+    }
+
+    private func warnIfFocusUnknown(snapshotId: String?) {
+        guard self.focusOptions.autoFocus, snapshotId == nil, !self.target.hasAnyTarget else { return }
+        self.logger.warn(
+            """
+            Typing without a target (--app/--pid/--window-title/--window-index) or snapshot. \
+            We'll inject keys blindly; run 'heimdall see' or provide a target if you need focus guarantees.
+            """
+        )
+    }
+
+    private func focusIfNeeded(snapshotId: String?) async throws {
+        try await ensureFocused(
+            snapshotId: snapshotId,
+            target: self.target,
+            options: self.focusOptions,
+            services: self.services
+        )
+    }
+
+    private func executeTypeActions(
+        actions: [TypeAction],
+        snapshotId: String?,
+        targetProcessIdentifier: pid_t?
+    ) async throws -> TypeResult {
+        let request = TypeActionsRequest(actions: actions, cadence: self.typingCadence, snapshotId: snapshotId)
+        if let targetProcessIdentifier {
+            return try await AutomationServiceBridge.typeActions(
+                automation: self.services.automation,
+                request: request,
+                targetProcessIdentifier: targetProcessIdentifier
+            )
+        }
+        return try await AutomationServiceBridge.typeActions(automation: self.services.automation, request: request)
+    }
+
+    private func backgroundProcessIdentifier(snapshotId: String?) async throws -> pid_t? {
+        guard !KeyboardDeliverySupport.shouldUseForeground(
+            foreground: self.foreground,
+            focusOptions: self.focusOptions
+        ) else {
+            return nil
+        }
+
+        return try await KeyboardDeliverySupport.backgroundProcessIdentifier(
+            target: self.target,
+            snapshotId: snapshotId,
+            services: self.services
+        )
+    }
+
+    private func renderResult(
+        _ typeResult: TypeResult,
+        actions: [TypeAction],
+        startTime: Date,
+        targetProcessIdentifier: pid_t?
+    ) {
+        let specialKeys = max(typeResult.keyPresses - typeResult.totalCharacters, 0)
+        let result = TypeCommandResult(
+            success: true,
+            requestedText: self.resolvedText,
+            typedText: self.resolvedText,
+            keyPresses: typeResult.keyPresses,
+            totalCharacters: typeResult.totalCharacters,
+            literalCharactersTyped: typeResult.totalCharacters,
+            specialKeyPresses: specialKeys,
+            actions: actions.map(Self.actionSummary),
+            executionTime: Date().timeIntervalSince(startTime),
+            wordsPerMinute: self.resolvedProfile == .human ? self.resolvedWordsPerMinute : nil,
+            profile: self.resolvedProfile.rawValue,
+            deliveryMode: targetProcessIdentifier == nil ? KeyboardDeliveryMode.foreground.rawValue :
+                KeyboardDeliveryMode.background.rawValue,
+            targetPID: targetProcessIdentifier.map(Int.init)
+        )
+
+        output(result) {
+            print("✅ Typing completed")
+            if let typed = self.resolvedText {
+                print("⌨️  Typed: \"\(typed)\"")
+            }
+            if specialKeys > 0 {
+                print("🔑 Special keys: \(specialKeys)")
+            }
+            if let targetProcessIdentifier {
+                print("🎯 Mode: background to PID \(targetProcessIdentifier)")
+            }
+            print("📊 Total characters: \(typeResult.totalCharacters)")
+            switch self.resolvedProfile {
+            case .human:
+                print("🏃‍♀️ Human cadence: \(self.resolvedWordsPerMinute) WPM")
+            case .linear:
+                print("⚙️  Fixed delay: \(self.delay)ms between keys")
+            }
+            print("⏱️  Completed in \(String(format: "%.2f", Date().timeIntervalSince(startTime)))s")
+        }
+    }
+
+    private static func actionSummary(_ action: TypeAction) -> TypeCommandActionSummary {
+        switch action {
+        case let .text(text):
+            TypeCommandActionSummary(kind: "text", value: text)
+        case let .key(key):
+            TypeCommandActionSummary(kind: "key", value: key.rawValue)
+        case .clear:
+            TypeCommandActionSummary(kind: "clear", value: nil)
+        }
+    }
+}
+
+@MainActor
+extension TypeCommand: CommanderBindableCommand {
+    mutating func applyCommanderValues(_ values: CommanderBindableValues) throws {
+        self.text = try values.decodeOptionalPositional(0, label: "text")
+        // Commander labels options by property name, so prefer that label and fall back to the
+        // custom long name for safety.
+        self.textOption = values.singleOption("textOption") ?? values.singleOption("text")
+        self.snapshot = values.singleOption("snapshot")
+        if let delay: Int = try values.decodeOption("delay", as: Int.self) {
+            self.delay = delay
+        }
+        if let wpm: Int = try values.decodeOption("wordsPerMinute", as: Int.self) ?? values.decodeOption(
+            "wpm",
+            as: Int.self
+        ) {
+            self.wordsPerMinute = wpm
+        }
+        if let profile = values.singleOption("profileOption") ?? values.singleOption("profile") {
+            self.profileOption = profile
+        }
+        self.tab = try values.decodeOption("tab", as: Int.self)
+        self.pressReturn = values.flag("pressReturn")
+        self.escape = values.flag("escape")
+        self.delete = values.flag("delete")
+        self.clear = values.flag("clear")
+        self.foreground = values.flag("foreground")
+        self.target = try values.makeInteractionTargetOptions()
+        self.focusOptions = try values.makeFocusOptions()
+    }
+}
+
+// MARK: - Conformances
+
+@MainActor
+extension TypeCommand: ParsableCommand {
+    nonisolated(unsafe) static var commandDescription: CommandDescription {
+        MainActorCommandDescription.describe {
+            CommandDescription(
+                commandName: "type",
+                abstract: "Type text or send keyboard input",
+                discussion: """
+                    The 'type' command sends keyboard input to a targeted app/window,
+                    snapshot process, or the current focused element. Background delivery
+                    is used by default when a target process is known.
+
+                    EXAMPLES:
+                      heimdall type "Hello World" --app TextEdit # Background-target TextEdit
+                      heimdall type "user@example.com"      # Type email
+                      heimdall type "text" --delay 0        # Type at maximum speed
+                      heimdall type "text" --delay 50       # Type slower (50ms between keys)
+                      heimdall type "text" --wpm 150       # Type like a fast human (150 WPM)
+                      heimdall type "text" --profile linear # Force deterministic linear cadence
+                      heimdall type "password" --return     # Type and press return
+                      heimdall type --tab 3                 # Press tab 3 times
+                      heimdall type "text" --clear          # Clear field first
+                      heimdall type "Line 1\nLine 2"        # Type with newline
+                      heimdall type "Name:\tJohn"           # Type with tab
+                      heimdall type "Path: C:\\data"       # Type literal backslash
+
+                    SPECIAL KEYS:
+                      Use flags for special keys:
+                      --return    Press return/enter
+                      --tab       Press tab (with optional count)
+                      --escape    Press escape
+                      --delete    Press delete
+                      --clear     Clear current field (Cmd+A, Delete)
+
+                    ESCAPE SEQUENCES:
+                      Supported escape sequences in text:
+                      \\n  - Newline/return
+                      \\t  - Tab
+                      \\b  - Backspace/delete
+                      \\e  - Escape
+                      \\\\  - Literal backslash
+
+                    FOCUS MANAGEMENT:
+                      Provide --app/--pid/window targeting or a snapshot for background delivery.
+                      Use --foreground only when the target requires focused keyboard input.
+                      Without a target, keys are injected into the current focused element.
+
+                    TYPING CADENCE:
+                    Linear typing is the default and uses --delay (0ms by default).
+                    Use --profile human or --wpm (80-220) for realistic cadence.
+                """,
+
+                showHelpOnEmptyInvocation: true
+            )
+        }
+    }
+}
+
+extension TypeCommand: AsyncRuntimeCommand {}

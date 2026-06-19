@@ -1,0 +1,477 @@
+import CoreGraphics
+import Darwin
+import Foundation
+import HeimdallAutomationKit
+import HeimdallFoundation
+
+public struct HeimdallBridgeCaptureScreenRequest: Codable, Sendable {
+    public let displayIndex: Int?
+    public let visualizerMode: CaptureVisualizerMode
+    public let scale: CaptureScalePreference
+}
+
+public struct HeimdallBridgeCaptureWindowRequest: Codable, Sendable {
+    public let appIdentifier: String
+    public let windowIndex: Int?
+    public let windowId: Int?
+    public let visualizerMode: CaptureVisualizerMode
+    public let scale: CaptureScalePreference
+
+    public init(
+        appIdentifier: String,
+        windowIndex: Int?,
+        windowId: Int? = nil,
+        visualizerMode: CaptureVisualizerMode,
+        scale: CaptureScalePreference)
+    {
+        self.appIdentifier = appIdentifier
+        self.windowIndex = windowIndex
+        self.windowId = windowId
+        self.visualizerMode = visualizerMode
+        self.scale = scale
+    }
+}
+
+public struct HeimdallBridgeCaptureFrontmostRequest: Codable, Sendable {
+    public let visualizerMode: CaptureVisualizerMode
+    public let scale: CaptureScalePreference
+
+    public init(visualizerMode: CaptureVisualizerMode, scale: CaptureScalePreference) {
+        self.visualizerMode = visualizerMode
+        self.scale = scale
+    }
+}
+
+public struct HeimdallBridgeCaptureAreaRequest: Codable, Sendable {
+    public let rect: CGRect
+    public let visualizerMode: CaptureVisualizerMode
+    public let scale: CaptureScalePreference
+}
+
+public struct HeimdallBridgeDetectElementsRequest: Codable, Sendable {
+    public let imageData: Data
+    public let snapshotId: String?
+    public let windowContext: WindowContext?
+}
+
+public struct HeimdallBridgeInspectAccessibilityTreeRequest: Codable, Sendable {
+    public let windowContext: WindowContext?
+}
+
+public struct HeimdallBridgeClickRequest: Codable, Sendable {
+    public let target: ClickTarget
+    public let clickType: ClickType
+    public let snapshotId: String?
+
+    public init(target: ClickTarget, clickType: ClickType, snapshotId: String? = nil) {
+        self.target = target
+        self.clickType = clickType
+        self.snapshotId = snapshotId
+    }
+}
+
+public struct HeimdallBridgeTypeRequest: Codable, Sendable {
+    public let text: String
+    public let target: String?
+    public let clearExisting: Bool
+    public let typingDelay: Int
+    public let snapshotId: String?
+}
+
+public struct HeimdallBridgeTypeActionsRequest: Codable, Sendable {
+    public let actions: [TypeAction]
+    public let cadence: TypingCadence
+    public let snapshotId: String?
+}
+
+public struct HeimdallBridgeTargetedTypeActionsRequest: Codable, Sendable {
+    public let actions: [TypeAction]
+    public let cadence: TypingCadence
+    public let snapshotId: String?
+    public let targetProcessIdentifier: Int32
+
+    public init(
+        actions: [TypeAction],
+        cadence: TypingCadence,
+        snapshotId: String?,
+        targetProcessIdentifier: Int32)
+    {
+        self.actions = actions
+        self.cadence = cadence
+        self.snapshotId = snapshotId
+        self.targetProcessIdentifier = targetProcessIdentifier
+    }
+}
+
+public struct HeimdallBridgeSetValueRequest: Codable, Sendable {
+    public let target: String
+    public let value: UIElementValue
+    public let snapshotId: String?
+
+    public init(target: String, value: UIElementValue, snapshotId: String?) {
+        self.target = target
+        self.value = value
+        self.snapshotId = snapshotId
+    }
+}
+
+public struct HeimdallBridgePerformActionRequest: Codable, Sendable {
+    public let target: String
+    public let actionName: String
+    public let snapshotId: String?
+
+    public init(target: String, actionName: String, snapshotId: String?) {
+        self.target = target
+        self.actionName = actionName
+        self.snapshotId = snapshotId
+    }
+}
+
+public struct HeimdallBridgeScrollRequest: Codable, Sendable {
+    public let request: ScrollRequest
+}
+
+public struct HeimdallBridgeHotkeyRequest: Codable, Sendable {
+    public let keys: String
+    public let holdDuration: Int
+
+    public init(keys: String, holdDuration: Int) {
+        self.keys = keys
+        self.holdDuration = holdDuration
+    }
+}
+
+public struct HeimdallBridgeTargetedHotkeyRequest: Codable, Sendable {
+    public let keys: String
+    public let holdDuration: Int
+    public let targetProcessIdentifier: Int32
+
+    public init(keys: String, holdDuration: Int, targetProcessIdentifier: Int32) {
+        self.keys = keys
+        self.holdDuration = holdDuration
+        self.targetProcessIdentifier = targetProcessIdentifier
+    }
+}
+
+public struct HeimdallBridgeTargetedClickRequest: Codable, Sendable {
+    public let target: ClickTarget
+    public let clickType: ClickType
+    public let snapshotId: String?
+    public let targetProcessIdentifier: Int32
+    public let targetWindowID: Int?
+
+    public init(
+        target: ClickTarget,
+        clickType: ClickType,
+        snapshotId: String?,
+        targetProcessIdentifier: Int32,
+        targetWindowID: Int? = nil)
+    {
+        self.target = target
+        self.clickType = clickType
+        self.snapshotId = snapshotId
+        self.targetProcessIdentifier = targetProcessIdentifier
+        self.targetWindowID = targetWindowID
+    }
+
+    /// Whether this request necessarily uses the synthetic event path.
+    public var requiresPostEventPermission: Bool {
+        Self.requiresPostEventPermission(target: self.target, clickType: self.clickType)
+    }
+
+    public static func requiresPostEventPermission(target: ClickTarget, clickType: ClickType) -> Bool {
+        switch (target, clickType) {
+        case (.coordinates, _), (_, .double):
+            true
+        case (_, .single), (_, .right):
+            false
+        }
+    }
+}
+
+public struct HeimdallBridgeSwipeRequest: Codable, Sendable {
+    public let from: CGPoint
+    public let to: CGPoint
+    public let duration: Int
+    public let steps: Int
+    public let profile: MouseMovementProfile
+}
+
+public struct HeimdallBridgeDragRequest: Codable, Sendable {
+    public let from: CGPoint
+    public let to: CGPoint
+    public let duration: Int
+    public let steps: Int
+    public let modifiers: String?
+    public let profile: MouseMovementProfile
+
+    public init(_ request: DragOperationRequest) {
+        self.from = request.from
+        self.to = request.to
+        self.duration = request.duration
+        self.steps = request.steps
+        self.modifiers = request.modifiers
+        self.profile = request.profile
+    }
+
+    public var automationRequest: DragOperationRequest {
+        DragOperationRequest(
+            from: self.from,
+            to: self.to,
+            duration: self.duration,
+            steps: self.steps,
+            modifiers: self.modifiers,
+            profile: self.profile)
+    }
+}
+
+public struct HeimdallBridgeMoveMouseRequest: Codable, Sendable {
+    public let to: CGPoint
+    public let duration: Int
+    public let steps: Int
+    public let profile: MouseMovementProfile
+}
+
+public struct HeimdallBridgeWaitRequest: Codable, Sendable {
+    public let target: ClickTarget
+    public let timeout: TimeInterval
+    public let snapshotId: String?
+}
+
+public struct HeimdallBridgeWindowTargetRequest: Codable, Sendable {
+    public let target: WindowTarget
+}
+
+public struct HeimdallBridgeWindowMoveRequest: Codable, Sendable {
+    public let target: WindowTarget
+    public let position: CGPoint
+}
+
+public struct HeimdallBridgeWindowResizeRequest: Codable, Sendable {
+    public let target: WindowTarget
+    public let size: CGSize
+}
+
+public struct HeimdallBridgeWindowBoundsRequest: Codable, Sendable {
+    public let target: WindowTarget
+    public let bounds: CGRect
+}
+
+public struct HeimdallBridgeAppIdentifierRequest: Codable, Sendable {
+    public let identifier: String
+
+    public init(identifier: String) {
+        self.identifier = identifier
+    }
+}
+
+public struct HeimdallBridgeQuitAppRequest: Codable, Sendable {
+    public let identifier: String
+    public let force: Bool
+}
+
+public struct HeimdallBridgeMenuListRequest: Codable, Sendable {
+    public let appIdentifier: String
+
+    public init(appIdentifier: String) {
+        self.appIdentifier = appIdentifier
+    }
+}
+
+public struct HeimdallBridgeMenuClickRequest: Codable, Sendable {
+    public let appIdentifier: String
+    public let itemPath: String
+}
+
+public struct HeimdallBridgeMenuClickByNameRequest: Codable, Sendable {
+    public let appIdentifier: String
+    public let itemName: String
+}
+
+public struct HeimdallBridgeMenuBarClickByNameRequest: Codable, Sendable {
+    public let name: String
+}
+
+public struct HeimdallBridgeMenuBarClickByIndexRequest: Codable, Sendable {
+    public let index: Int
+}
+
+public struct HeimdallBridgeMenuExtraOpenRequest: Codable, Sendable {
+    public let title: String
+    public let ownerPID: pid_t?
+}
+
+public struct HeimdallBridgeDockListRequest: Codable, Sendable {
+    public let includeAll: Bool
+}
+
+public struct HeimdallBridgeDockLaunchRequest: Codable, Sendable {
+    public let appName: String
+}
+
+public struct HeimdallBridgeDockRightClickRequest: Codable, Sendable {
+    public let appName: String
+    public let menuItem: String?
+}
+
+public struct HeimdallBridgeDockFindRequest: Codable, Sendable {
+    public let name: String
+}
+
+public struct HeimdallBridgeDialogFindRequest: Codable, Sendable {
+    public let windowTitle: String?
+    public let appName: String?
+}
+
+public struct HeimdallBridgeDialogClickButtonRequest: Codable, Sendable {
+    public let buttonText: String
+    public let windowTitle: String?
+    public let appName: String?
+}
+
+public struct HeimdallBridgeDialogEnterTextRequest: Codable, Sendable {
+    public let text: String
+    public let fieldIdentifier: String?
+    public let clearExisting: Bool
+    public let windowTitle: String?
+    public let appName: String?
+}
+
+public struct HeimdallBridgeDialogHandleFileRequest: Codable, Sendable {
+    public let path: String?
+    public let filename: String?
+    public let actionButton: String?
+    public let ensureExpanded: Bool?
+    public let appName: String?
+}
+
+public struct HeimdallBridgeDialogDismissRequest: Codable, Sendable {
+    public let force: Bool
+    public let windowTitle: String?
+    public let appName: String?
+}
+
+public struct HeimdallBridgeCreateSnapshotRequest: Codable, Sendable {
+    public let pendingAt: Date?
+
+    public init(pendingAt: Date? = nil) {
+        self.pendingAt = pendingAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pendingAtReferenceDateSeconds
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.pendingAt = try container.decodeIfPresent(
+            TimeInterval.self,
+            forKey: .pendingAtReferenceDateSeconds).map(Date.init(timeIntervalSinceReferenceDate:))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(
+            self.pendingAt?.timeIntervalSinceReferenceDate,
+            forKey: .pendingAtReferenceDateSeconds)
+    }
+}
+
+public struct HeimdallBridgeStoreDetectionRequest: Codable, Sendable {
+    public let snapshotId: String
+    public let result: ElementDetectionResult
+}
+
+public struct HeimdallBridgeGetDetectionRequest: Codable, Sendable {
+    public let snapshotId: String
+}
+
+public struct HeimdallBridgeStoreScreenshotRequest: Codable, Sendable {
+    public let snapshotId: String
+    public let screenshotPath: String
+    public let applicationBundleId: String?
+    public let applicationProcessId: Int32?
+    public let applicationName: String?
+    public let windowTitle: String?
+    public let windowBounds: CGRect?
+
+    public init(_ request: SnapshotScreenshotRequest) {
+        self.snapshotId = request.snapshotId
+        self.screenshotPath = request.screenshotPath
+        self.applicationBundleId = request.applicationBundleId
+        self.applicationProcessId = request.applicationProcessId
+        self.applicationName = request.applicationName
+        self.windowTitle = request.windowTitle
+        self.windowBounds = request.windowBounds
+    }
+
+    public var snapshotRequest: SnapshotScreenshotRequest {
+        SnapshotScreenshotRequest(
+            snapshotId: self.snapshotId,
+            screenshotPath: self.screenshotPath,
+            applicationBundleId: self.applicationBundleId,
+            applicationProcessId: self.applicationProcessId,
+            applicationName: self.applicationName,
+            windowTitle: self.windowTitle,
+            windowBounds: self.windowBounds)
+    }
+}
+
+public struct HeimdallBridgeStoreAnnotatedScreenshotRequest: Codable, Sendable {
+    public let snapshotId: String
+    public let annotatedScreenshotPath: String
+}
+
+public struct HeimdallBridgeGetMostRecentSnapshotRequest: Codable, Sendable {
+    public let applicationBundleId: String?
+
+    public init(applicationBundleId: String?) {
+        self.applicationBundleId = applicationBundleId
+    }
+}
+
+public struct HeimdallBridgeInvalidateImplicitLatestSnapshotRequest: Codable, Sendable {
+    public let cutoff: Date
+    public let preservingSnapshotId: String?
+    public let preservedAt: Date?
+
+    public init(cutoff: Date, preservingSnapshotId: String? = nil, preservedAt: Date? = nil) {
+        self.cutoff = cutoff
+        self.preservingSnapshotId = preservingSnapshotId
+        self.preservedAt = preservedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cutoffReferenceDateSeconds
+        case preservingSnapshotId
+        case preservedAtReferenceDateSeconds
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.cutoff = try Date(timeIntervalSinceReferenceDate: container.decode(
+            TimeInterval.self,
+            forKey: .cutoffReferenceDateSeconds))
+        self.preservingSnapshotId = try container.decodeIfPresent(String.self, forKey: .preservingSnapshotId)
+        self.preservedAt = try container.decodeIfPresent(
+            TimeInterval.self,
+            forKey: .preservedAtReferenceDateSeconds).map(Date.init(timeIntervalSinceReferenceDate:))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.cutoff.timeIntervalSinceReferenceDate, forKey: .cutoffReferenceDateSeconds)
+        try container.encodeIfPresent(self.preservingSnapshotId, forKey: .preservingSnapshotId)
+        try container.encodeIfPresent(
+            self.preservedAt?.timeIntervalSinceReferenceDate,
+            forKey: .preservedAtReferenceDateSeconds)
+    }
+}
+
+public struct HeimdallBridgeCleanSnapshotRequest: Codable, Sendable {
+    public let snapshotId: String
+}
+
+public struct HeimdallBridgeCleanSnapshotsOlderRequest: Codable, Sendable {
+    public let days: Int
+}

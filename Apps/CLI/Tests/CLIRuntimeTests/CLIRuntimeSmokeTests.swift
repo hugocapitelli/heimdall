@@ -1,0 +1,552 @@
+import Foundation
+import Subprocess
+import Testing
+
+enum CLIRuntimeEnvironment {
+    static var shouldRunSmokeTests: Bool {
+        ProcessInfo.processInfo.environment["RUN_LOCAL_TESTS"] != nil &&
+            TestChildProcess.canLocateHeimdallBinary()
+    }
+}
+
+struct CLIRuntimeSmokeTests {
+    @discardableResult
+    private static func ensureLocalRuntimeAvailable() -> Bool {
+        if TestChildProcess.canLocateHeimdallBinary() {
+            return true
+        }
+        Issue.record("Build heimdall (or set HEIMDALL_CLI_BINARY) before running CLI runtime smoke tests.")
+        return false
+    }
+
+    @Test
+    func `heimdall list apps emits JSON via Commander`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["list", "apps", "--json", "--no-remote"])
+
+        if result.status == .exited(0) {
+            #expect(result.standardOutput.contains("\"applications\""))
+            let object = try JSONSerialization.jsonObject(with: Data(result.standardOutput.utf8))
+            guard let json = object as? [String: Any] else {
+                Issue.record("Expected JSON object output from list apps.")
+                return
+            }
+            #expect(json["success"] as? Bool == true)
+            #expect(json["data"] is [String: Any])
+            return
+        }
+
+        // Local smoke runs may surface expected permission failures.
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let success = json["success"] as? Bool,
+              success == false,
+              let error = json["error"] as? [String: Any],
+              let code = error["code"] as? String else {
+            Issue.record("Expected successful app list JSON or structured permission error JSON.")
+            return
+        }
+        #expect(code == "PERMISSION_ERROR_SCREEN_RECORDING")
+    }
+
+    @Test
+    func `heimdall list windows requires --app`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["list", "windows", "--json", "--no-remote"])
+        #expect(result.status != .exited(0))
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let error = json["error"] as? [String: Any] else {
+            Issue.record("Expected JSON parse-error output from list windows.")
+            return
+        }
+        #expect(json["success"] as? Bool == false)
+        #expect(error["code"] as? String == "INVALID_ARGUMENT")
+        #expect((error["message"] as? String)?.contains("Missing argument: app") == true)
+    }
+
+    @Test
+    func `heimdall sleep executes via Commander`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["sleep", "1", "--no-remote"])
+        #expect(result.status == .exited(0))
+        #expect(result.standardOutput.contains("Paused"))
+    }
+
+    @Test
+    func `heimdall parse errors honor JSON mode`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["sleep", "1", "--bogus", "--json", "--no-remote"])
+        #expect(result.status == .exited(1))
+
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let error = json["error"] as? [String: Any] else {
+            Issue.record("Expected JSON parse-error output.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == false)
+        #expect(error["code"] as? String == "INVALID_ARGUMENT")
+        #expect((error["message"] as? String)?.contains("Unknown option --bogus") == true)
+    }
+
+    @Test
+    func `heimdall tools emits standard JSON envelope`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["tools", "--json", "--no-remote"])
+        #expect(result.status == .exited(0))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from tools command.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        let dataPayload = json["data"] as? [String: Any]
+        let tools = dataPayload?["tools"] as? [[String: Any]]
+        let names = Set(tools?.compactMap { $0["name"] as? String } ?? [])
+
+        #expect(tools?.isEmpty == false)
+        #expect((dataPayload?["count"] as? Int ?? 0) > 0)
+        #expect(names.contains("clipboard"))
+        #expect(names.contains("capture"))
+        #expect(names.contains("paste"))
+        #expect(names.contains("set_value"))
+        #expect(names.contains("perform_action"))
+    }
+
+    @Test
+    func `heimdall tools rejects unexpected positional arguments in JSON mode`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["tools", "extra", "--json", "--no-remote"])
+        #expect(result.status == .exited(1))
+        #expect(result.standardError.isEmpty)
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let error = json["error"] as? [String: Any] else {
+            Issue.record("Expected JSON parse-error output from tools command.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == false)
+        #expect(error["code"] as? String == "INVALID_ARGUMENT")
+        #expect((error["message"] as? String)?.contains("Unexpected argument: extra") == true)
+    }
+
+    @Test
+    func `heimdall browser status emits standard JSON envelope`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["browser", "status", "--json", "--no-remote"])
+        #expect(result.status == .exited(0))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let payload = json["data"] as? [String: Any] else {
+            Issue.record("Expected JSON object output from browser status.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        #expect(payload["tool"] as? String == "browser")
+        #expect(payload["isError"] as? Bool == false)
+        #expect((payload["text"] as? String)?.contains("Chrome DevTools MCP Status") == true)
+    }
+
+    @Test
+    func `heimdall commander emits diagnostics JSON`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["commander", "--json", "--no-remote"])
+        #expect(result.status == .exited(0))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from commander command.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        let dataPayload = json["data"] as? [String: Any]
+        #expect((dataPayload?["commands"] as? [[String: Any]])?.isEmpty == false)
+    }
+
+    @Test
+    func `heimdall config show effective emits only JSON in JSON mode`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall([
+            "config",
+            "show",
+            "--effective",
+            "--json",
+            "--no-remote",
+        ])
+        #expect(result.status == .exited(0))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from config show --effective.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        #expect(json["data"] is [String: Any])
+        #expect(json["debug_logs"] is [Any])
+        #expect(result.standardOutput.contains("Providers:") == false)
+    }
+
+    @Test
+    func `heimdall config errors emit standard JSON envelope`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall([
+            "config",
+            "add-provider",
+            "bad id",
+            "--type",
+            "openai",
+            "--name",
+            "Bad",
+            "--base-url",
+            "https://example.com",
+            "--api-key",
+            "dummy",
+            "--json",
+            "--no-remote",
+        ])
+        #expect(result.status == .exited(1))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let error = json["error"] as? [String: Any] else {
+            Issue.record("Expected JSON object output from config error.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == false)
+        #expect(error["code"] as? String == "INVALID_ID")
+        #expect(json["debug_logs"] is [Any])
+    }
+
+    @Test
+    func `heimdall list menubar emits standard JSON envelope`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["list", "menubar", "--json", "--no-remote"])
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from list menubar command.")
+            return
+        }
+
+        if result.status != .exited(0) {
+            #expect(json["success"] as? Bool == false)
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        let dataPayload = json["data"] as? [String: Any]
+        #expect(dataPayload?["items"] is [[String: Any]])
+        #expect(dataPayload?["count"] as? Int == (dataPayload?["items"] as? [[String: Any]])?.count)
+    }
+
+    @Test
+    func `heimdall menubar list emits same JSON envelope as list menubar`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["menubar", "list", "--json", "--no-remote"])
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from menubar list command.")
+            return
+        }
+
+        if result.status != .exited(0) {
+            #expect(json["success"] as? Bool == false)
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        let dataPayload = json["data"] as? [String: Any]
+        #expect(dataPayload?["items"] is [[String: Any]])
+        #expect(dataPayload?["count"] as? Int == (dataPayload?["items"] as? [[String: Any]])?.count)
+    }
+
+    @Test
+    func `heimdall list permissions emits standard JSON envelope`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["list", "permissions", "--json", "--no-remote"])
+        #expect(result.status == .exited(0))
+
+        let data = Data(result.standardOutput.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from list permissions command.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == true)
+        let dataPayload = json["data"] as? [String: Any]
+        #expect(dataPayload?["permissions"] is [[String: Any]])
+    }
+
+    @Test
+    func `heimdall dialog list emits structured JSON success or error`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["dialog", "list", "--json", "--no-remote"])
+
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              let success = json["success"] as? Bool else {
+            Issue.record("Expected JSON object output from dialog list command.")
+            return
+        }
+
+        if success {
+            #expect(result.status == .exited(0))
+            #expect(json["data"] is [String: Any])
+        } else {
+            #expect(result.status != .exited(0))
+            let error = json["error"] as? [String: Any]
+            #expect((error?["code"] as? String)?.isEmpty == false)
+        }
+    }
+
+    @Test
+    func `heimdall clipboard get JSON includes exact text`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let text = "Heimdall exact clipboard text \(UUID().uuidString)"
+
+        try await Self.withSavedClipboard {
+            let setResult = try await TestChildProcess.runHeimdall([
+                "clipboard",
+                "set",
+                "--text",
+                text,
+                "--json",
+                "--no-remote"
+            ])
+            #expect(setResult.status == .exited(0))
+
+            let getResult = try await TestChildProcess.runHeimdall([
+                "clipboard",
+                "get",
+                "--json",
+                "--no-remote"
+            ])
+            #expect(getResult.status == .exited(0))
+            let payload = try Self.jsonDataPayload(from: getResult.standardOutput)
+            #expect(payload["text"] as? String == text)
+            #expect(payload["textPreview"] as? String == text)
+
+            let stdoutJSONResult = try await TestChildProcess.runHeimdall([
+                "clipboard",
+                "get",
+                "--output",
+                "-",
+                "--json",
+                "--no-remote"
+            ])
+            #expect(stdoutJSONResult.status == .exited(0))
+            let stdoutJSONPayload = try Self.jsonDataPayload(from: stdoutJSONResult.standardOutput)
+            #expect(stdoutJSONPayload["text"] as? String == text)
+
+            let stdoutResult = try await TestChildProcess.runHeimdall([
+                "clipboard",
+                "get",
+                "--output",
+                "-",
+                "--no-remote"
+            ])
+            #expect(stdoutResult.status == .exited(0))
+            #expect(stdoutResult.standardOutput == text)
+        }
+    }
+
+    @Test
+    func `heimdall mcp help renders without starting server`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["mcp", "--help"])
+        #expect(result.status == .exited(0))
+        #expect(result.standardOutput.contains("Start Heimdall as an MCP server"))
+    }
+
+    @Test
+    func `heimdall agent warns when no provider credentials exist`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall([
+            "agent",
+            "list files",
+            "--dry-run"
+        ], environment: ["HEIMDALL_DISABLE_AGENT": "1", "HEIMDALL_NO_REMOTE": "1"])
+        #expect(result.status == .exited(0))
+        #expect(result.standardOutput.contains("Agent service not available"))
+    }
+
+    @Test
+    func `heimdall agent hosted model override bypasses unavailable configured default`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("heimdall-cli-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        try """
+        {
+          "aiProviders": {
+            "providers": "openai/gpt-5.5"
+          }
+        }
+        """.write(
+            to: tempDir.appendingPathComponent("config.json"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let result = try await TestChildProcess.runHeimdall([
+            "agent",
+            "say hi",
+            "--dry-run",
+            "--model",
+            "gemini-3-flash",
+            "--json",
+            "--no-remote",
+        ], environment: [
+            "HEIMDALL_CONFIG_DIR": tempDir.path,
+            "HEIMDALL_CONFIG_DISABLE_MIGRATION": "1",
+            "OPENAI_API_KEY": "",
+            "ANTHROPIC_API_KEY": "",
+            "MINIMAX_API_KEY": "",
+            "GEMINI_API_KEY": "dummy",
+        ])
+
+        #expect(result.status == .exited(0))
+        #expect(result.standardOutput.contains("\"success\" : true") || result.standardOutput
+            .contains("\"success\": true"))
+        #expect(result.standardOutput.contains("Dry run completed"))
+    }
+
+    @Test
+    func `heimdall learn prints comprehensive guide`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["learn", "--no-remote"])
+        #expect(result.status == .exited(0))
+        #expect(result.standardOutput.contains("# Heimdall Comprehensive Guide"))
+        #expect(result.standardOutput.contains("## Commander Command Signatures"))
+    }
+
+    @Test
+    func `heimdall visualizer emits JSON (success or error)`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let result = try await TestChildProcess.runHeimdall(["visualizer", "--json", "--no-remote"])
+
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        #expect(!payload.isEmpty)
+
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from visualizer command.")
+            return
+        }
+
+        guard let success = json["success"] as? Bool else {
+            Issue.record("Visualizer JSON output missing 'success' field.")
+            return
+        }
+
+        let exitedSuccessfully = result.status == .exited(0)
+        #expect(exitedSuccessfully == success)
+    }
+
+    @Test
+    func `heimdall visualizer fails fast when visual feedback is disabled`() async throws {
+        guard Self.ensureLocalRuntimeAvailable() else { return }
+        let startTime = Date()
+        let result = try await TestChildProcess.runHeimdall(
+            ["visualizer", "--json", "--no-remote"],
+            environment: ["HEIMDALL_VISUAL_FEEDBACK": "false"]
+        )
+        let duration = Date().timeIntervalSince(startTime)
+
+        let payload = !result.standardOutput.isEmpty ? result.standardOutput : result.standardError
+        let data = Data(payload.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any] else {
+            Issue.record("Expected JSON object output from visualizer command.")
+            return
+        }
+
+        #expect(json["success"] as? Bool == false)
+        #expect(result.status == .exited(1))
+        #expect(duration < 1.0)
+    }
+
+    private static func withSavedClipboard(_ body: () async throws -> Void) async throws {
+        let slot = "cli-runtime-smoke-\(UUID().uuidString)"
+        let saveResult = try await TestChildProcess.runHeimdall([
+            "clipboard",
+            "save",
+            "--slot",
+            slot,
+            "--json",
+            "--no-remote"
+        ])
+
+        guard saveResult.status == .exited(0) else {
+            Issue.record("Unable to save current clipboard before smoke test; skipping clipboard mutation check.")
+            return
+        }
+
+        do {
+            try await body()
+            _ = try await TestChildProcess.runHeimdall([
+                "clipboard",
+                "restore",
+                "--slot",
+                slot,
+                "--json",
+                "--no-remote"
+            ])
+        } catch {
+            _ = try? await TestChildProcess.runHeimdall([
+                "clipboard",
+                "restore",
+                "--slot",
+                slot,
+                "--json",
+                "--no-remote"
+            ])
+            throw error
+        }
+    }
+
+    private static func jsonDataPayload(from output: String) throws -> [String: Any] {
+        let data = Data(output.utf8)
+        let object = try JSONSerialization.jsonObject(with: data)
+        guard let json = object as? [String: Any],
+              json["success"] as? Bool == true,
+              let payload = json["data"] as? [String: Any] else {
+            Issue.record("Expected successful JSON envelope.")
+            return [:]
+        }
+        return payload
+    }
+}

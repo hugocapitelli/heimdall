@@ -1,0 +1,192 @@
+import Darwin
+import Foundation
+import Testing
+@testable import HeimdallAgentRuntime
+@testable import HeimdallAutomation
+@testable import HeimdallCore
+@testable import HeimdallVisualizer
+
+@Suite(.serialized)
+struct ConfigurationManagerEnvironmentTests {
+    private let manager = ConfigurationManager.shared
+
+    @Test
+    func `expandEnvironmentVariables uses process environment when ConfigReader unavailable`() {
+        let key = "HEIMDALL_ENV_TEST"
+        setenv(key, "heimdall-success", 1)
+        defer { unsetenv(key) }
+
+        let expanded = self.manager.expandEnvironmentVariables(in: "${\(key)}")
+        #expect(expanded == "heimdall-success")
+    }
+
+    @Test
+    func `getValue prefers environment before defaults`() {
+        let key = "HEIMDALL_ENV_CHOICE"
+        setenv(key, "env-choice", 1)
+        defer { unsetenv(key) }
+
+        let resolved: String = self.manager.getValue(
+            cliValue: nil,
+            envVar: key,
+            configValue: nil,
+            defaultValue: "fallback")
+        #expect(resolved == "env-choice")
+    }
+
+    @Test
+    func `getGeminiAPIKey accepts compatibility aliases`() {
+        let previousGeminiAPIKey = getenv("GEMINI_API_KEY").map { String(cString: $0) }
+        let previousGoogleAPIKey = getenv("GOOGLE_API_KEY").map { String(cString: $0) }
+        unsetenv("GEMINI_API_KEY")
+        setenv("GOOGLE_API_KEY", "google-api-key", 1)
+        defer {
+            if let previousGeminiAPIKey {
+                setenv("GEMINI_API_KEY", previousGeminiAPIKey, 1)
+            } else {
+                unsetenv("GEMINI_API_KEY")
+            }
+            if let previousGoogleAPIKey {
+                setenv("GOOGLE_API_KEY", previousGoogleAPIKey, 1)
+            } else {
+                unsetenv("GOOGLE_API_KEY")
+            }
+        }
+
+        self.manager.resetForTesting()
+        #expect(self.manager.getGeminiAPIKey() == "google-api-key")
+    }
+
+    @Test
+    func `getGeminiAPIKey ignores ADC credential paths`() {
+        let previousGeminiAPIKey = getenv("GEMINI_API_KEY").map { String(cString: $0) }
+        let previousGoogleAPIKey = getenv("GOOGLE_API_KEY").map { String(cString: $0) }
+        let previousGoogleCredentials = getenv("GOOGLE_APPLICATION_CREDENTIALS").map { String(cString: $0) }
+        unsetenv("GEMINI_API_KEY")
+        unsetenv("GOOGLE_API_KEY")
+        setenv("GOOGLE_APPLICATION_CREDENTIALS", "/tmp/service-account.json", 1)
+        defer {
+            if let previousGeminiAPIKey {
+                setenv("GEMINI_API_KEY", previousGeminiAPIKey, 1)
+            } else {
+                unsetenv("GEMINI_API_KEY")
+            }
+            if let previousGoogleAPIKey {
+                setenv("GOOGLE_API_KEY", previousGoogleAPIKey, 1)
+            } else {
+                unsetenv("GOOGLE_API_KEY")
+            }
+            if let previousGoogleCredentials {
+                setenv("GOOGLE_APPLICATION_CREDENTIALS", previousGoogleCredentials, 1)
+            } else {
+                unsetenv("GOOGLE_APPLICATION_CREDENTIALS")
+            }
+        }
+
+        self.manager.resetForTesting()
+        #expect(self.manager.getGeminiAPIKey() == nil)
+    }
+
+    @Test
+    func `getSelectedProvider canonicalizes Google aliases from config`() throws {
+        try withIsolatedConfigurationEnvironment { configDir in
+            let configPath = configDir.appendingPathComponent("config.json")
+            let configJSON = """
+            {
+              "aiProviders": {
+                "providers": "gemini/gemini-3-flash,ollama/llava:latest"
+              }
+            }
+            """
+            try configJSON.write(to: configPath, atomically: true, encoding: .utf8)
+
+            self.manager.resetForTesting()
+            _ = self.manager.loadConfiguration()
+            #expect(self.manager.getSelectedProvider() == "google")
+        }
+    }
+
+    @Test
+    func `custom provider apiKey env references stay literal when config is saved`() throws {
+        let key = "HEIMDALL_CUSTOM_PROVIDER_KEY"
+        setenv(key, "secret-that-must-not-be-written", 1)
+        defer { unsetenv(key) }
+
+        try withIsolatedConfigurationEnvironment { configDir in
+            let configPath = configDir.appendingPathComponent("config.json")
+            let configJSON = """
+            {
+              "customProviders": {
+                "openrouter": {
+                  "name": "OpenRouter",
+                  "type": "openai",
+                  "options": {
+                    "baseURL": "https://openrouter.ai/api/v1",
+                    "apiKey": "${\(key)}"
+                  },
+                  "enabled": true
+                }
+              }
+            }
+            """
+            try configJSON.write(to: configPath, atomically: true, encoding: .utf8)
+
+            self.manager.resetForTesting()
+            let config = self.manager.loadConfiguration()
+            #expect(config?.customProviders?["openrouter"]?.options.apiKey == "${\(key)}")
+
+            let provider = Configuration.CustomProvider(
+                name: "Other",
+                type: .openai,
+                options: .init(baseURL: "https://api.example.com/v1", apiKey: "literal-key"))
+            try self.manager.addCustomProvider(provider, id: "other")
+
+            let saved = try String(contentsOf: configPath, encoding: .utf8)
+            #expect(saved.contains("${\(key)}"))
+            #expect(!saved.contains("secret-that-must-not-be-written"))
+        }
+    }
+
+    @Test
+    func `credential references resolve shell style and legacy env forms`() throws {
+        try withIsolatedConfigurationEnvironment { _ in
+            unsetenv("HEIMDALL_STORED_PROVIDER_KEY")
+            self.manager.resetForTesting()
+            try self.manager.saveCredentials(["HEIMDALL_STORED_PROVIDER_KEY": "stored-secret"])
+
+            #expect(self.manager.resolveCredentialReference("${HEIMDALL_STORED_PROVIDER_KEY}") == "stored-secret")
+            #expect(self.manager.resolveCredentialReference("{env:HEIMDALL_STORED_PROVIDER_KEY}") == "stored-secret")
+            #expect(self.manager.resolveCredentialReference("literal-secret") == "literal-secret")
+        }
+    }
+}
+
+private func withIsolatedConfigurationEnvironment(_ body: (URL) throws -> Void) throws {
+    let fileManager = FileManager.default
+    let configDir = fileManager.temporaryDirectory
+        .appendingPathComponent("heimdall-config-tests-\(UUID().uuidString)", isDirectory: true)
+    try fileManager.createDirectory(at: configDir, withIntermediateDirectories: true)
+
+    let previousConfigDir = getenv("HEIMDALL_CONFIG_DIR").map { String(cString: $0) }
+    let previousDisableMigration = getenv("HEIMDALL_CONFIG_DISABLE_MIGRATION").map { String(cString: $0) }
+    setenv("HEIMDALL_CONFIG_DIR", configDir.path, 1)
+    setenv("HEIMDALL_CONFIG_DISABLE_MIGRATION", "1", 1)
+    ConfigurationManager.shared.resetForTesting()
+
+    defer {
+        if let previousConfigDir {
+            setenv("HEIMDALL_CONFIG_DIR", previousConfigDir, 1)
+        } else {
+            unsetenv("HEIMDALL_CONFIG_DIR")
+        }
+        if let previousDisableMigration {
+            setenv("HEIMDALL_CONFIG_DISABLE_MIGRATION", previousDisableMigration, 1)
+        } else {
+            unsetenv("HEIMDALL_CONFIG_DISABLE_MIGRATION")
+        }
+        ConfigurationManager.shared.resetForTesting()
+        try? fileManager.removeItem(at: configDir)
+    }
+
+    try body(configDir)
+}

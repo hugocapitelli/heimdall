@@ -1,0 +1,160 @@
+import CoreGraphics
+import Foundation
+import HeimdallAgentRuntime
+import HeimdallAutomation
+import HeimdallAutomationKit
+import HeimdallBridge
+import HeimdallFoundation
+
+@MainActor
+public final class RemoteHeimdallServices: HeimdallServiceProviding {
+    public let logging: any LoggingServiceProtocol
+    public let desktopObservation: any DesktopObservationServiceProtocol
+    public let screenCapture: any ScreenCaptureServiceProtocol
+    public let applications: any ApplicationServiceProtocol
+    public let automation: any UIAutomationServiceProtocol
+    public let windows: any WindowManagementServiceProtocol
+    public let menu: any MenuServiceProtocol
+    public let dock: any DockServiceProtocol
+    public let dialogs: any DialogServiceProtocol
+    public let snapshots: any SnapshotManagerProtocol
+    public let files: any FileServiceProtocol
+    public let clipboard: any ClipboardServiceProtocol
+    public let configuration: ConfigurationManager
+    public let process: any ProcessServiceProtocol
+    public let permissions: PermissionsService
+    public let audioInput: AudioInputService
+    public let screens: any ScreenServiceProtocol
+    public let browser: any BrowserMCPClientProviding
+    public let agent: (any AgentServiceProtocol)?
+
+    private let client: HeimdallBridgeClient
+    private let supportsPostEventPermissionRequest: Bool
+
+    public init(
+        client: HeimdallBridgeClient,
+        supportsTargetedHotkeys: Bool = false,
+        targetedHotkeyUnavailableReason: String? = nil,
+        targetedHotkeyRequiresEventSynthesizingPermission: Bool = false,
+        supportsTargetedTypeActions: Bool = false,
+        targetedTypeUnavailableReason: String? = nil,
+        targetedTypeRequiresEventSynthesizingPermission: Bool = false,
+        supportsTargetedClicks: Bool = false,
+        targetedClickUnavailableReason: String? = nil,
+        targetedClickRequiresEventSynthesizingPermission: Bool = false,
+        supportsExactWindowTargetedClicks: Bool = false,
+        supportsInspectAccessibilityTree: Bool = false,
+        inspectAccessibilityTreeUnavailableReason: String? = nil,
+        supportsPostEventPermissionRequest: Bool = false,
+        supportsElementActions: Bool = false,
+        supportsDesktopObservation: Bool = false,
+        supportsImplicitLatestSnapshotInvalidation: Bool = false,
+        supportsApplicationLaunchOptions: Bool = false,
+        supportsApplicationRelaunch: Bool = false,
+        allowLocalApplicationFallback: Bool = false,
+        desktopMutationWatermarkStore: DesktopMutationWatermarkStore? = nil)
+    {
+        self.client = client
+        self.supportsPostEventPermissionRequest = supportsPostEventPermissionRequest
+
+        self.logging = LoggingService()
+        self.screenCapture = RemoteScreenCaptureService(client: client)
+        self.applications = RemoteApplicationService(
+            client: client,
+            localFallback: allowLocalApplicationFallback ? ApplicationService() : nil,
+            supportsLaunchOptions: supportsApplicationLaunchOptions,
+            supportsRelaunch: supportsApplicationRelaunch)
+        self.automation = if supportsElementActions {
+            RemoteElementActionUIAutomationService(
+                client: client,
+                supportsTargetedHotkeys: supportsTargetedHotkeys,
+                targetedHotkeyUnavailableReason: targetedHotkeyUnavailableReason,
+                targetedHotkeyRequiresEventSynthesizingPermission: targetedHotkeyRequiresEventSynthesizingPermission,
+                supportsTargetedTypeActions: supportsTargetedTypeActions,
+                targetedTypeUnavailableReason: targetedTypeUnavailableReason,
+                targetedTypeRequiresEventSynthesizingPermission: targetedTypeRequiresEventSynthesizingPermission,
+                supportsTargetedClicks: supportsTargetedClicks,
+                targetedClickUnavailableReason: targetedClickUnavailableReason,
+                targetedClickRequiresEventSynthesizingPermission: targetedClickRequiresEventSynthesizingPermission,
+                supportsExactWindowTargetedClicks: supportsExactWindowTargetedClicks,
+                supportsInspectAccessibilityTree: supportsInspectAccessibilityTree,
+                inspectAccessibilityTreeUnavailableReason: inspectAccessibilityTreeUnavailableReason)
+        } else {
+            RemoteUIAutomationService(
+                client: client,
+                supportsTargetedHotkeys: supportsTargetedHotkeys,
+                targetedHotkeyUnavailableReason: targetedHotkeyUnavailableReason,
+                targetedHotkeyRequiresEventSynthesizingPermission: targetedHotkeyRequiresEventSynthesizingPermission,
+                supportsTargetedTypeActions: supportsTargetedTypeActions,
+                targetedTypeUnavailableReason: targetedTypeUnavailableReason,
+                targetedTypeRequiresEventSynthesizingPermission: targetedTypeRequiresEventSynthesizingPermission,
+                supportsTargetedClicks: supportsTargetedClicks,
+                targetedClickUnavailableReason: targetedClickUnavailableReason,
+                targetedClickRequiresEventSynthesizingPermission: targetedClickRequiresEventSynthesizingPermission,
+                supportsExactWindowTargetedClicks: supportsExactWindowTargetedClicks,
+                supportsInspectAccessibilityTree: supportsInspectAccessibilityTree,
+                inspectAccessibilityTreeUnavailableReason: inspectAccessibilityTreeUnavailableReason)
+        }
+        self.windows = RemoteWindowManagementService(client: client)
+        let snapshotManager = RemoteSnapshotManager(
+            client: client,
+            supportsImplicitLatestSnapshotInvalidation: supportsImplicitLatestSnapshotInvalidation,
+            desktopMutationWatermarkStore: desktopMutationWatermarkStore)
+        let menuService = RemoteMenuService(client: client)
+        let screenService = ScreenService()
+
+        self.desktopObservation = if supportsDesktopObservation {
+            RemoteDesktopObservationService(client: client)
+        } else {
+            DesktopObservationService(
+                screenCapture: self.screenCapture,
+                automation: self.automation,
+                applications: self.applications,
+                menu: menuService,
+                screens: screenService,
+                snapshotManager: snapshotManager)
+        }
+        self.menu = menuService
+        self.dock = RemoteDockService(client: client)
+        self.dialogs = RemoteDialogService(client: client)
+        self.snapshots = snapshotManager
+        self.files = FileService()
+        self.clipboard = ClipboardService()
+        self.configuration = ConfigurationManager.shared
+        self.process = ProcessService(
+            applicationService: self.applications,
+            screenCaptureService: self.screenCapture,
+            snapshotManager: snapshotManager,
+            uiAutomationService: self.automation,
+            windowManagementService: self.windows,
+            menuService: self.menu,
+            dockService: self.dock,
+            clipboardService: self.clipboard)
+        self.permissions = PermissionsService()
+        self.audioInput = AudioInputService(aiService: HeimdallAIService())
+        self.screens = screenService
+        self.browser = RemoteBrowserMCPClient(client: client)
+        self.agent = nil
+    }
+
+    public func ensureVisualizerConnection() {
+        // Remote helper already holds TCC; no-op for client-side container.
+    }
+
+    public func permissionsStatus() async throws -> PermissionsStatus {
+        try await self.client.permissionsStatus()
+    }
+
+    public func requestPostEventPermission() async throws -> Bool {
+        guard self.supportsPostEventPermissionRequest else {
+            throw HeimdallBridgeErrorEnvelope(
+                code: .operationNotSupported,
+                message: """
+                Remote bridge host cannot request Event Synthesizing permission. \
+                Update the host or run with --no-remote to request it for the local CLI.
+                """)
+        }
+
+        return try await self.client.requestPostEventPermission()
+    }
+}

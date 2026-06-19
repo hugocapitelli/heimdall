@@ -1,0 +1,126 @@
+//
+//  MCPCommand+Serve.swift
+//  HeimdallCLI
+//
+
+import Commander
+import Darwin
+import Logging
+import HeimdallCore
+
+extension MCPCommand {
+    /// Start MCP server
+    @MainActor
+    struct Serve {
+        static let commandDescription = CommandDescription(
+            commandName: "serve",
+            abstract: "Start Heimdall as an MCP server",
+            discussion: """
+            Starts Heimdall as an MCP server, exposing all its tools via the
+            Model Context Protocol. This allows AI clients like Claude to use
+            Heimdall's automation capabilities.
+
+            USAGE WITH CLAUDE CODE:
+              claude mcp add heimdall -- heimdall mcp
+
+            USAGE WITH MCP INSPECTOR:
+              npx @modelcontextprotocol/inspector heimdall mcp serve
+            """
+        )
+
+        @Option(help: "Transport type (stdio, http, sse)")
+        var transport: String = "stdio"
+
+        @Option(help: "Port for HTTP/SSE transport")
+        var port: Int = 8080
+
+        @MainActor
+        mutating func run(using runtime: CommandRuntime) async throws {
+            var localDaemon: HeimdallDaemon?
+            do {
+                guard let transportType = Self.transportType(named: self.transport) else {
+                    runtime.logger.setJsonOutputMode(runtime.configuration.jsonOutput)
+                    let message = "Invalid transport '\(self.transport)'. Use stdio, http, or sse."
+                    if runtime.configuration.jsonOutput {
+                        outputError(message: message, code: .INVALID_ARGUMENT, logger: runtime.logger)
+                    } else {
+                        fputs("Error: \(message)\n", stderr)
+                    }
+                    throw ExitCode.failure
+                }
+
+                if runtime.services is RemoteHeimdallServices {
+                    runtime.logger.debug("MCP: using remote Bridge host; skipping local daemon startup")
+                } else {
+                    let daemon = HeimdallDaemon(configuration: .embeddedMCP())
+                    localDaemon = daemon
+                    try await daemon.startChecked()
+                }
+
+                let mutationCoordinator = runtime.toolSnapshotMutationCoordinator
+                let toolContext = Self.makeToolContext(
+                    services: runtime.services,
+                    snapshotMutationCoordinator: mutationCoordinator
+                )
+                let server = try await HeimdallMCPServer(toolContext: toolContext)
+                try await server.serve(transport: transportType, port: self.port)
+                await Self.stopLocalDaemon(localDaemon)
+            } catch let exitCode as ExitCode {
+                await Self.stopLocalDaemon(localDaemon)
+                throw exitCode
+            } catch {
+                await Self.stopLocalDaemon(localDaemon)
+                runtime.logger.error("Failed to start MCP server: \(error)")
+                throw ExitCode.failure
+            }
+        }
+
+        private static func stopLocalDaemon(_ daemon: HeimdallDaemon?) async {
+            guard let daemon, await daemon.requestStop() else { return }
+            await daemon.waitUntilStopped()
+        }
+
+        static func makeToolContext(
+            services: any HeimdallServiceProviding,
+            snapshotMutationCoordinator: (any MCPToolSnapshotMutationCoordinating)?
+        ) -> MCPToolContext {
+            let snapshotExecutionGate: MCPToolSnapshotExecutionGate
+            if let agent = services.agent as? HeimdallAgentService {
+                agent.configureSnapshotMutationCoordinator(snapshotMutationCoordinator)
+                snapshotExecutionGate = agent.snapshotExecutionGate
+            } else {
+                snapshotExecutionGate = MCPToolSnapshotExecutionGate()
+            }
+
+            return MCPToolContext(
+                services: services,
+                snapshotMutationCoordinator: snapshotMutationCoordinator,
+                snapshotExecutionGate: snapshotExecutionGate
+            )
+        }
+
+        static func transportType(named name: String) -> HeimdallCore.TransportType? {
+            switch name.lowercased() {
+            case "stdio": .stdio
+            case "http": .http
+            case "sse": .sse
+            default: nil
+            }
+        }
+    }
+}
+
+@MainActor
+extension MCPCommand.Serve: ParsableCommand {}
+extension MCPCommand.Serve: AsyncRuntimeCommand {}
+
+extension MCPCommand.Serve: CommanderBindableCommand {
+    mutating func applyCommanderValues(_ values: CommanderBindableValues) throws {
+        if let transportOption = values.singleOption("transport") {
+            self.transport = transportOption
+        }
+        if let portOption = try values.decodeOption("port", as: Int.self) {
+            self.port = portOption
+        }
+    }
+}

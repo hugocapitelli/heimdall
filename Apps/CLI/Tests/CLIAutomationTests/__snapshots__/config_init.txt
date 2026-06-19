@@ -1,0 +1,12 @@
+[ok] Configuration file created at: /tmp/config.json
+
+Next steps (no secrets written yet):
+  heimdall config add openai sk-...    # API key
+  heimdall config add anthropic sk-ant-...
+  heimdall config add grok gsk-...      # aliases: xai
+  heimdall config add gemini ya29-...
+  heimdall config login openai          # OAuth, no key stored
+  heimdall config login anthropic
+
+Use 'heimdall config show --effective' to see detected env/creds,
+and 'heimdall config edit' to tweak the JSONC file if needed.

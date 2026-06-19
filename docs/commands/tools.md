@@ -1,0 +1,35 @@
+---
+summary: 'List the MCP/agent tool catalog via heimdall tools'
+read_when:
+  - 'deciding which automation tool to call from agents or scripts'
+  - 'debugging missing tool registrations'
+---
+
+# `heimdall tools`
+
+`heimdall tools` prints the MCP/agent tool catalog that `heimdall mcp` exposes (Image, See, Click, Window, Browser, Inspect UI, etc.). These names are the tools available to agents and MCP clients. Some tools also have dedicated top-level CLI wrappers, including `heimdall browser` and `heimdall inspect-ui`; run `heimdall --help` for the full CLI command list.
+
+## Key options
+| Flag | Description |
+| --- | --- |
+| `--no-sort` | Preserve registration order instead of alphabetizing every tool. |
+| `--verbose` | Include each tool's description alongside its name. |
+| `--json` | Emit `{tools:[…], count:n}` for machine parsing. |
+
+## Implementation notes
+- The command and MCP server both use `MCPToolCatalog`, so tool additions only need to be registered once.
+- Allow/deny filtering happens before formatting (`ToolFiltering.apply`), so the output matches MCP server behavior.
+- Input-strategy availability filtering also runs before formatting, so action-only tools are hidden when the current policy cannot support them.
+- The command runs locally by default because it only reports the static native catalog; use per-tool wrappers or an attached MCP client to execute tools.
+- Because the command implements `RuntimeOptionsConfigurable`, it respects global `--json`/`--verbose` flags even when invoked from other commands (e.g., `heimdall learn` can embed the summaries verbatim).
+
+## Examples
+```bash
+# Produce a JSON blob for an agent integration test
+heimdall tools --json > /tmp/tools.json
+```
+
+## Troubleshooting
+- Verify Screen Recording + Accessibility permissions (`heimdall permissions status`).
+- Confirm your target (app/window/selector) with `heimdall list`/`heimdall see` before rerunning.
+- Re-run with `--json` or `--verbose` to surface detailed errors.

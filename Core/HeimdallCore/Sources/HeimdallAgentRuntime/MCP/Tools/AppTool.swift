@@ -1,0 +1,106 @@
+import Foundation
+import MCP
+import os.log
+import HeimdallAutomation
+import TachikomaMCP
+
+/// MCP tool for controlling applications (launch/quit/focus/etc.)
+public struct AppTool: MCPTool {
+    private let logger = Logger(subsystem: "ventures.eximia.heimdall.mcp", category: "AppTool")
+    private let context: MCPToolContext
+
+    public let name = "app"
+
+    public var description: String {
+        """
+        Control applications - launch, quit, relaunch, focus, hide, unhide, switch, and list running apps.
+
+        Always include the `action` field in your JSON payload. Examples:
+        - { "action": "launch", "name": "Finder" }
+        - { "action": "switch", "to": "Safari" }
+        - { "action": "focus", "name": "Google Chrome" }
+        - { "action": "quit", "name": "Slack", "force": false }
+        """
+    }
+
+    public var inputSchema: Value {
+        SchemaBuilder.object(
+            properties: [
+                "action": SchemaBuilder.string(
+                    description: "Action to perform",
+                    enum: ["launch", "quit", "relaunch", "focus", "hide", "unhide", "switch", "list"]),
+                "name": SchemaBuilder.string(
+                    description: "App name/bundle ID/PID (e.g., 'Safari', 'com.apple.Safari', 'PID:663')"),
+                "bundleId": SchemaBuilder.string(
+                    description: "Bundle identifier when launching"),
+                "force": SchemaBuilder.boolean(
+                    description: "Force quit application",
+                    default: false),
+                "wait": SchemaBuilder.number(
+                    description: "Wait time (seconds) between quit/launch for relaunch",
+                    default: 2.0),
+                "waitUntilReady": SchemaBuilder.boolean(
+                    description: "Wait until the launched app is ready",
+                    default: false),
+                "all": SchemaBuilder.boolean(
+                    description: "Quit all applications",
+                    default: false),
+                "except": SchemaBuilder.string(
+                    description: "Comma-separated list of apps to exclude when quitting all"),
+                "to": SchemaBuilder.string(description: "Target application when switching"),
+                "cycle": SchemaBuilder.boolean(
+                    description: "Cycle to the next application (like Cmd+Tab)",
+                    default: false),
+            ],
+            required: ["action"])
+    }
+
+    public init(context: MCPToolContext = .shared) {
+        self.context = context
+    }
+
+    @MainActor
+    public func execute(arguments: ToolArguments) async throws -> ToolResponse {
+        guard let action = arguments.getString("action") else {
+            return ToolResponse.error("Missing required parameter: action")
+        }
+
+        let request = AppToolRequest(
+            name: arguments.getString("name"),
+            bundleId: arguments.getString("bundleId"),
+            force: arguments.getBool("force") ?? false,
+            wait: arguments.getNumber("wait") ?? 2.0,
+            waitUntilReady: arguments.getBool("waitUntilReady") ?? false,
+            all: arguments.getBool("all") ?? false,
+            except: arguments.getString("except"),
+            switchTarget: arguments.getString("to"),
+            cycle: arguments.getBool("cycle") ?? false,
+            startTime: Date())
+
+        do {
+            let actions = AppToolActions(
+                service: self.context.applications,
+                automation: self.context.automation,
+                logger: self.logger)
+            return try await actions.perform(action: action, request: request)
+        } catch {
+            self.logger.error("App control execution failed: \(error, privacy: .public)")
+            return ToolResponse.error("Failed to \(action) application: \(error.localizedDescription)")
+        }
+    }
+}
+
+// MARK: - Request & Helpers
+
+struct AppToolRequest {
+    let name: String?
+    let bundleId: String?
+    let force: Bool
+    let wait: Double
+    let waitUntilReady: Bool
+    let all: Bool
+    let except: String?
+    let switchTarget: String?
+    let cycle: Bool
+    let startTime: Date
+}

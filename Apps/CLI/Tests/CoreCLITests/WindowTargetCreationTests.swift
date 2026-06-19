@@ -1,0 +1,158 @@
+import HeimdallCore
+import Testing
+@testable import HeimdallCLI
+
+struct WindowTargetCreationTests {
+    @Test
+    func `app + windowTitle creates .applicationAndTitle`() throws {
+        var options = WindowIdentificationOptions()
+        options.app = "Safari"
+        options.windowTitle = "GitHub"
+
+        switch try options.createTarget() {
+        case let .applicationAndTitle(app, title):
+            #expect(app == "Safari")
+            #expect(title == "GitHub")
+        default:
+            Issue.record("Expected .applicationAndTitle")
+        }
+    }
+
+    @Test
+    func `app + windowIndex creates .index`() throws {
+        var options = WindowIdentificationOptions()
+        options.app = "Safari"
+        options.windowIndex = 0
+
+        switch try options.createTarget() {
+        case let .index(app, index):
+            #expect(app == "Safari")
+            #expect(index == 0)
+        default:
+            Issue.record("Expected .index")
+        }
+    }
+
+    @Test
+    func `app only creates .application`() throws {
+        var options = WindowIdentificationOptions()
+        options.app = "Safari"
+
+        switch try options.createTarget() {
+        case let .application(app):
+            #expect(app == "Safari")
+        default:
+            Issue.record("Expected .application")
+        }
+    }
+
+    @Test
+    func `windowId creates .windowId`() throws {
+        var options = WindowIdentificationOptions()
+        options.windowId = 12345
+
+        switch try options.createTarget() {
+        case let .windowId(id):
+            #expect(id == 12345)
+        default:
+            Issue.record("Expected .windowId")
+        }
+    }
+
+    @Test
+    func `app window target prefers title over index`() throws {
+        var options = WindowIdentificationOptions()
+        options.app = "Safari"
+        options.windowTitle = "GitHub"
+        options.windowIndex = 2
+
+        switch try options.toWindowTarget() {
+        case let .applicationAndTitle(app, title):
+            #expect(app == "Safari")
+            #expect(title == "GitHub")
+        default:
+            Issue.record("Expected .applicationAndTitle")
+        }
+    }
+
+    @Test
+    func `createTarget supports pid targets`() throws {
+        var options = WindowIdentificationOptions()
+        options.pid = 12345
+
+        switch try options.createTarget() {
+        case let .application(app):
+            #expect(app == "PID:12345")
+        default:
+            Issue.record("Expected PID application target")
+        }
+    }
+
+    @Test
+    func `toWindowTarget prefers windowId without app`() throws {
+        var options = WindowIdentificationOptions()
+        options.windowId = 12345
+        let target = try options.toWindowTarget()
+        switch target {
+        case let .windowId(id):
+            #expect(id == 12345)
+        default:
+            Issue.record("Expected .windowId")
+        }
+    }
+
+    @Test
+    func `validation can allow snapshot-only focus target`() throws {
+        var options = WindowIdentificationOptions()
+        try options.validate(allowMissingTarget: true)
+
+        options.windowIndex = -1
+        #expect(throws: (any Error).self) {
+            try options.validate(allowMissingTarget: true)
+        }
+    }
+
+    @Test
+    func `snapshot window target prefers window id`() {
+        let snapshot = UIAutomationSnapshot(
+            applicationName: "Example",
+            applicationBundleId: "com.example.app",
+            windowTitle: "Main",
+            windowID: 42
+        )
+
+        switch windowTarget(from: snapshot) {
+        case let .windowId(windowID):
+            #expect(windowID == 42)
+        default:
+            Issue.record("Expected .windowId")
+        }
+    }
+
+    @Test
+    func `snapshot window target falls back to app and title`() {
+        let snapshot = UIAutomationSnapshot(
+            applicationName: "Example",
+            applicationBundleId: "com.example.app",
+            windowTitle: "Main"
+        )
+
+        switch windowTarget(from: snapshot) {
+        case let .applicationAndTitle(app, title):
+            #expect(app == "com.example.app")
+            #expect(title == "Main")
+        default:
+            Issue.record("Expected .applicationAndTitle")
+        }
+    }
+
+    @Test
+    func `snapshot display name prefers application name`() {
+        let snapshot = UIAutomationSnapshot(
+            applicationName: "Example",
+            applicationBundleId: "com.example.app"
+        )
+
+        #expect(windowDisplayName(from: snapshot, snapshotId: "snapshot-1") == "Example")
+    }
+}

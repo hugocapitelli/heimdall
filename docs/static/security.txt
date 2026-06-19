@@ -1,0 +1,4 @@
+Contact: https://github.com/openclaw/Heimdall/security
+Preferred-Languages: en
+Canonical: https://heimdall.sh/.well-known/security.txt
+Policy: https://github.com/openclaw/Heimdall/security/policy
