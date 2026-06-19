@@ -63,7 +63,7 @@ Each element has `id`, `role`, `label`, `frame`, and `actions`. Pass an `id` to 
 
 ```bash
 heimdall click "Address and search bar" --app Safari
-heimdall type "github.com/openclaw/Heimdall" --app Safari --return
+heimdall type "github.com/hugocapitelli/heimdall" --app Safari --return
 ```
 
 Coordinates also work: `heimdall click --coords 480,120 --app Safari`. With app/window target flags, click coordinates are target-window-relative; add `--global-coords` for screen coordinates. Add `--foreground` only when the target app requires focused input. See [automation.md](automation.md) for the full input vocabulary.
@@ -89,7 +89,7 @@ Want Codex, Claude Code, or Cursor to drive Heimdall? Drop this into your MCP cl
   "mcpServers": {
     "heimdall": {
       "command": "npx",
-      "args": ["-y", "@eximia-ventures/heimdall", "mcp"]
+      "args": ["-y", "@hugocapitelli/heimdall", "mcp"]
     }
   }
 }

@@ -30,7 +30,7 @@ Restart the agent after installing or updating the skill.
 Install Heimdall and grant macOS permissions:
 
 ```bash
-brew install eximIA-Ventures/tap/heimdall
+brew install hugocapitelli/tap/heimdall
 heimdall permissions status
 heimdall permissions grant
 ```

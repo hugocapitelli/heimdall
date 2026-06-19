@@ -14,7 +14,7 @@ import Testing
 /// valid `ANTHROPIC_ACCESS_TOKEN` from the credentials file, which then flowed
 /// through `applyAIProviderKeys()` → `TachikomaConfiguration.setAPIKey(for:
 /// .anthropic)` and ultimately the Anthropic provider sent the OAuth token as
-/// `x-api-key`, producing `401 invalid x-api-key`. See openclaw/Heimdall#44.
+/// `x-api-key`, producing `401 invalid x-api-key`. See hugocapitelli/heimdall#44.
 @Suite(.serialized)
 struct ConfigurationAccessorsOAuthTests {
     private let manager = ConfigurationManager.shared

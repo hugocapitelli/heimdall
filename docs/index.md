@@ -11,7 +11,7 @@ read_when:
 
 Heimdall is a macOS automation toolkit for humans and agents. It captures pixels, reads the accessibility tree, drives input, and ships an agent runtime plus an MCP server so AI clients (Codex, Claude Code, Cursor) can drive the desktop with the same primitives you'd use from the shell.
 
-> **TL;DR** — `brew install eximIA-Ventures/tap/heimdall`, grant Screen Recording + Accessibility, then `heimdall agent "open Safari and search for Heimdall"`.
+> **TL;DR** — `brew install hugocapitelli/tap/heimdall`, grant Screen Recording + Accessibility, then `heimdall agent "open Safari and search for Heimdall"`.
 
 ## Where to start
 
@@ -42,13 +42,13 @@ Heimdall is a macOS automation toolkit for humans and agents. It captures pixels
 
 | Surface | Use it for | Entry point |
 | --- | --- | --- |
-| **CLI** | scripts, ad-hoc captures, CI | `brew install eximIA-Ventures/tap/heimdall` |
-| **MCP server** | Codex, Claude Code, Cursor | `npx @eximia-ventures/heimdall mcp` |
-| **Mac app** | menu-bar visualizer, permission prompts | [Releases](https://github.com/openclaw/Heimdall/releases/latest) |
+| **CLI** | scripts, ad-hoc captures, CI | `brew install hugocapitelli/tap/heimdall` |
+| **MCP server** | Codex, Claude Code, Cursor | `npx @hugocapitelli/heimdall mcp` |
+| **Mac app** | menu-bar visualizer, permission prompts | [Releases](https://github.com/hugocapitelli/heimdall/releases/latest) |
 | **Library** | embed in Swift apps and tools | `Core/HeimdallCore` (Swift Package) |
 
 ## Get help
 
-- File issues: [github.com/openclaw/Heimdall/issues](https://github.com/openclaw/Heimdall/issues)
-- Source: [github.com/openclaw/Heimdall](https://github.com/openclaw/Heimdall)
+- File issues: [github.com/hugocapitelli/heimdall/issues](https://github.com/hugocapitelli/heimdall/issues)
+- Source: [github.com/hugocapitelli/heimdall](https://github.com/hugocapitelli/heimdall)
 - Author: [@steipete](https://x.com/steipete)

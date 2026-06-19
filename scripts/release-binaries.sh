@@ -116,7 +116,7 @@ if (matches.length !== 1) {
 }
 
 const item = matches[0];
-const expectedUrl = `https://github.com/openclaw/Heimdall/releases/download/v${version}/${process.env.APP_ZIP_NAME}`;
+const expectedUrl = `https://github.com/hugocapitelli/heimdall/releases/download/v${version}/${process.env.APP_ZIP_NAME}`;
 const required = [
   [`url="${expectedUrl}"`, "asset URL"],
   [`length="${process.env.APP_ZIP_LENGTH}"`, "asset length"],
@@ -374,7 +374,7 @@ heimdall image --app Safari --analyze "What is shown?"
 
 ## Documentation
 
-Full documentation: https://github.com/openclaw/Heimdall
+Full documentation: https://github.com/hugocapitelli/heimdall
 
 ## License
 
@@ -502,7 +502,7 @@ if [ "$CREATE_GITHUB_RELEASE" = true ]; then
     verify_github_release_assets
     
     echo -e "${GREEN}✅ GitHub release draft created!${NC}"
-    echo -e "${BLUE}Edit the release at: https://github.com/openclaw/Heimdall/releases${NC}"
+    echo -e "${BLUE}Edit the release at: https://github.com/hugocapitelli/heimdall/releases${NC}"
 fi
 
 # Step 12: Publish to npm (if requested)
@@ -515,9 +515,9 @@ if [ "$PUBLISH_NPM" = true ]; then
     
     # Confirm before publishing
     if [ -n "$NPM_TAG" ]; then
-        echo -e "${YELLOW}About to publish @eximia-ventures/heimdall@${VERSION} to npm (tag: ${NPM_TAG})${NC}"
+        echo -e "${YELLOW}About to publish @hugocapitelli/heimdall@${VERSION} to npm (tag: ${NPM_TAG})${NC}"
     else
-        echo -e "${YELLOW}About to publish @eximia-ventures/heimdall@${VERSION} to npm${NC}"
+        echo -e "${YELLOW}About to publish @hugocapitelli/heimdall@${VERSION} to npm${NC}"
     fi
     read -p "Continue? (y/N) " -n 1 -r
     echo

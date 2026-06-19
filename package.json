@@ -1,5 +1,5 @@
 {
-  "name": "@eximia-ventures/heimdall",
+  "name": "@hugocapitelli/heimdall",
   "version": "3.5.3",
   "description": "macOS automation MCP server with screen capture, UI interaction, and AI analysis",
   "private": false,
@@ -63,14 +63,17 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/openclaw/Heimdall.git"
+    "url": "git+https://github.com/hugocapitelli/heimdall.git"
   },
-  "author": "Peter Steinberger <steipete@gmail.com>",
+  "author": "Hugo Capitelli",
+  "contributors": [
+    "Peter Steinberger <steipete@gmail.com> (original author of Peekaboo, MIT)"
+  ],
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/openclaw/Heimdall/issues"
+    "url": "https://github.com/hugocapitelli/heimdall/issues"
   },
-  "homepage": "https://github.com/openclaw/Heimdall#readme",
+  "homepage": "https://github.com/hugocapitelli/heimdall#readme",
   "keywords": [
     "mcp",
     "model-context-protocol",

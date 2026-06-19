@@ -16,25 +16,25 @@ Heimdall ships in three flavors. They all use the same Swift core and the same t
 The CLI is signed, notarized, and lives in [steipete/homebrew-tap](https://github.com/steipete/homebrew-tap).
 
 ```bash
-brew install eximIA-Ventures/tap/heimdall
+brew install hugocapitelli/tap/heimdall
 heimdall --version
 ```
 
-Update with `brew upgrade eximIA-Ventures/tap/heimdall`.
+Update with `brew upgrade hugocapitelli/tap/heimdall`.
 
 ## npm (for MCP clients)
 
 The npm package wraps the same CLI plus an MCP shim, so you can launch the server with `npx`:
 
 ```bash
-npx -y @eximia-ventures/heimdall mcp
+npx -y @hugocapitelli/heimdall mcp
 ```
 
 This is the form you point Codex, Claude Code, and Cursor at. See [MCP.md](MCP.md).
 
 ## Mac app
 
-The full menu-bar app (visualizer, permission flows, status item) is on the [Releases](https://github.com/openclaw/Heimdall/releases/latest) page. The app and CLI are separate installs; use Homebrew or npm above when you also need the `heimdall` command on your `PATH`.
+The full menu-bar app (visualizer, permission flows, status item) is on the [Releases](https://github.com/hugocapitelli/heimdall/releases/latest) page. The app and CLI are separate installs; use Homebrew or npm above when you also need the `heimdall` command on your `PATH`.
 
 ## Build from source
 
@@ -42,7 +42,7 @@ Requires macOS 15.0+ and a Swift 6.2+ toolchain. See [platform-support.md](platf
 for the support matrix across the CLI, app, Swift packages, and pnpm helper scripts.
 
 ```bash
-git clone --recurse-submodules https://github.com/openclaw/Heimdall.git
+git clone --recurse-submodules https://github.com/hugocapitelli/heimdall.git
 cd Heimdall
 pnpm install
 pnpm run build:cli         # debug build

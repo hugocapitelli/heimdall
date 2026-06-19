@@ -167,6 +167,9 @@ Core/**/.swiftpm/
 *.bc
 **/*.dia
 
+## Raw app-icon generation-source art (not needed in repo; rendered icons are committed)
+assets/AppIconSources/Playground/AppIcon.icon/Assets/ChatGPT Image*.png
+
 # Temporary files
 *.tmp
 *.temp

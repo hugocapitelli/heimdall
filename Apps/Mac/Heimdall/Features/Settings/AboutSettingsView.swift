@@ -51,9 +51,9 @@ struct AboutSettingsView: View {
                 AboutLinkRow(
                     icon: "chevron.left.slash.chevron.right",
                     title: "GitHub",
-                    url: "https://github.com/openclaw/Heimdall")
-                AboutLinkRow(icon: "globe", title: "Website", url: "https://steipete.me")
-                AboutLinkRow(icon: "envelope", title: "Email", url: "mailto:peter@steipete.me")
+                    url: "https://github.com/hugocapitelli/heimdall")
+                AboutLinkRow(icon: "globe", title: "Website", url: "https://github.com/hugocapitelli/heimdall")
+                AboutLinkRow(icon: "envelope", title: "Project", url: "https://github.com/hugocapitelli/heimdall")
             }
             .padding(.top, 8)
             .frame(maxWidth: .infinity)
@@ -94,7 +94,7 @@ struct AboutSettingsView: View {
     }
 
     private func openProjectHome() {
-        guard let url = URL(string: "https://github.com/openclaw/Heimdall") else { return }
+        guard let url = URL(string: "https://github.com/hugocapitelli/heimdall") else { return }
         NSWorkspace.shared.open(url)
     }
 }

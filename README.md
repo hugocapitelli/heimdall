@@ -2,13 +2,13 @@
 
 ![Heimdall Banner](assets/heimdall.png)
 
-[![npm package](https://img.shields.io/badge/npm_package-3.5.3-brightgreen?logo=npm&logoColor=white&style=flat-square)](https://www.npmjs.com/package/@eximia-ventures/heimdall)
+[![npm package](https://img.shields.io/badge/npm_package-3.5.3-brightgreen?logo=npm&logoColor=white&style=flat-square)](https://www.npmjs.com/package/@hugocapitelli/heimdall)
 [![License: MIT](https://img.shields.io/badge/License-MIT-ffd60a?style=flat-square)](https://opensource.org/licenses/MIT)
 [![macOS 15.0+ (Sequoia)](https://img.shields.io/badge/macOS-15.0%2B_(Sequoia)-0078d7?logo=apple&logoColor=white&style=flat-square)](https://www.apple.com/macos/)
 [![Swift 6.2](https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white&style=flat-square)](https://swift.org/)
 [![node >=22](https://img.shields.io/badge/node-%3E%3D22.0.0-2ea44f?logo=node.js&logoColor=white&style=flat-square)](https://nodejs.org/)
-[![Download macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=flat-square)](https://github.com/eximIA-Ventures/heimdall/releases/latest)
-[![Homebrew](https://img.shields.io/badge/Homebrew-eximIA--Ventures%2Ftap-b28f62?logo=homebrew&logoColor=white&style=flat-square)](https://github.com/eximIA-Ventures/homebrew-tap)
+[![Download macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white&style=flat-square)](https://github.com/hugocapitelli/heimdall/releases/latest)
+[![Homebrew](https://img.shields.io/badge/Homebrew-hugocapitelli%2Ftap-b28f62?logo=homebrew&logoColor=white&style=flat-square)](https://github.com/hugocapitelli/homebrew-tap)
 
 Heimdall brings high-fidelity screen capture, AI analysis, and complete GUI automation to macOS. It adds native agent flows and multi-screen automation across the CLI and MCP server.
 
@@ -30,11 +30,11 @@ Heimdall brings high-fidelity screen capture, AI analysis, and complete GUI auto
 ## Install
 - macOS app + CLI (Homebrew):
   ```bash
-  brew install eximIA-Ventures/tap/heimdall
+  brew install hugocapitelli/tap/heimdall
   ```
 - MCP server (Node 22+, no global install needed):
   ```bash
-  npx -y @eximia-ventures/heimdall
+  npx -y @hugocapitelli/heimdall
   ```
 
 ## Quick start
@@ -56,14 +56,14 @@ heimdall perform-action --on B1 --action AXPress --snapshot "$SNAPSHOT"
 heimdall agent "Open Notes and create a TODO list with three items"
 
 # Run as an MCP server (Codex, Claude Code, Cursor)
-npx -y @eximia-ventures/heimdall
+npx -y @hugocapitelli/heimdall
 
 # Minimal MCP client config snippet:
 # {
 #   "mcpServers": {
 #     "heimdall": {
 #       "command": "npx",
-#       "args": ["-y", "@eximia-ventures/heimdall"],
+#       "args": ["-y", "@hugocapitelli/heimdall"],
 #       "env": {
 #         "HEIMDALL_AI_PROVIDERS": "openai/gpt-5.5,anthropic/claude-opus-4-8"
 #       }
@@ -99,11 +99,11 @@ Use `--foreground` when the app only accepts input in its focused key window, wh
 ```bash
 # Background: target Safari without activating it
 heimdall click "Address and search bar" --app Safari
-heimdall type "github.com/eximIA-Ventures/heimdall" --app Safari --return
+heimdall type "github.com/hugocapitelli/heimdall" --app Safari --return
 
 # Foreground: focus Safari first for apps/fields that reject background input
 heimdall click "Address and search bar" --app Safari --foreground
-heimdall type "github.com/eximIA-Ventures/heimdall" --app Safari --return --foreground
+heimdall type "github.com/hugocapitelli/heimdall" --app Safari --return --foreground
 ```
 
 | Command | Key flags / subcommands | What it does |
@@ -160,11 +160,6 @@ macOS Settings UI reads and writes the same values.
 - Ollama/local models: [docs/ollama.md](docs/ollama.md)
 - Agent chat loop: [docs/agent-chat.md](docs/agent-chat.md)
 - Service API reference: [docs/service-api-reference.md](docs/service-api-reference.md)
-
-## Community
-
-- [HeimdallWin](https://github.com/FelixKruger/HeimdallWin) — Windows-first rewrite of the Heimdall automation loop (JavaScript + PowerShell) by [@FelixKruger](https://github.com/FelixKruger)
-- [HeimdallX](https://github.com/nordbyte/HeimdallX) — Linux-first rewrite of the Heimdall automation loop (Rust + Python) by [@nordbyte](https://github.com/nordbyte)
 
 ## Development basics
 - Requirements: see [docs/platform-support.md](docs/platform-support.md). Node 22+ is only needed for the npm MCP wrapper and pnpm helper scripts.

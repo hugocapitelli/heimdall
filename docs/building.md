@@ -21,7 +21,7 @@ Swift packages, source builds, and pnpm helper scripts.
 
 ```bash
 # Clone
-git clone https://github.com/openclaw/Heimdall.git
+git clone https://github.com/hugocapitelli/heimdall.git
 cd heimdall
 
 # Install JS deps

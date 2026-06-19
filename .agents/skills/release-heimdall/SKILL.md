@@ -6,7 +6,7 @@ metadata: {"clawdbot":{"emoji":"👁️","requires":{"bins":["pnpm","op","tmux",
 
 # Heimdall Release
 
-Release `~/Projects/Heimdall` as the npm package `@eximia-ventures/heimdall` plus signed/notarized macOS app assets.
+Release `~/Projects/Heimdall` as the npm package `@hugocapitelli/heimdall` plus signed/notarized macOS app assets.
 
 Use `$one-password`, `$browser-use`, `$npm`, `$autoreview`, and repo `AGENTS.md` rules. Load `$release-private` if it exists before resolving Peter-owned credential locators. Read `$npm` before any npm auth, token, or publish recovery work. Keep all `op` secret work inside one persistent tmux session. Never print `.p8`, npm tokens, passwords, or OTPs.
 
@@ -114,9 +114,9 @@ If npm upload is slow and TOTP expires, use the stored npm token through a temp 
 Required before closeout:
 
 ```bash
-npm view @eximia-ventures/heimdall@<version> version dist-tags dist.tarball dist.integrity time --json
-(cd /tmp && npm exec --yes --package=@eximia-ventures/heimdall@<version> -- heimdall --version)
-gh release view v<version> --repo openclaw/Heimdall --json tagName,isDraft,isPrerelease,url,assets,body
+npm view @hugocapitelli/heimdall@<version> version dist-tags dist.tarball dist.integrity time --json
+(cd /tmp && npm exec --yes --package=@hugocapitelli/heimdall@<version> -- heimdall --version)
+gh release view v<version> --repo hugocapitelli/heimdall --json tagName,isDraft,isPrerelease,url,assets,body
 xmllint --noout appcast.xml
 git status --short --branch
 ```

@@ -31,7 +31,7 @@
 
 ### Changed
 - Agent runs now honor the saved `agent.temperature` and `agent.maxTokens` values shared by the CLI and macOS Settings UI, clamp them to each provider's capabilities, infer Fable limits through compatible providers, and omit unsupported sampling parameters for GPT-5 and current Anthropic reasoning models.
-- Project, issue, build, release, and app About links now use the canonical `openclaw/Heimdall` repository.
+- Project, issue, build, release, and app About links now use the canonical `hugocapitelli/heimdall` repository.
 
 ### Fixed
 - Bridge hosts now use atomic lease-backed socket ownership and bounded nonblocking transport, keep Heimdall.app and the reusable daemon on distinct paths while preserving the healthy app's TCC-backed fallback, preserve lifecycle settings while migrating legacy daemons, prevent MCP from hosting a bridge listener, safely recover stale sockets, and release abandoned client connections instead of wedging. Thanks @Artifact-LV for #184.

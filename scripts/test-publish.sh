@@ -58,16 +58,16 @@ cd "$TEMP_DIR"
 npm init -y > /dev/null 2>&1
 
 # Install the package
-echo "📦 Installing @eximia-ventures/heimdall from local registry..."
-npm install @eximia-ventures/heimdall --registry http://localhost:4873/
+echo "📦 Installing @hugocapitelli/heimdall from local registry..."
+npm install @hugocapitelli/heimdall --registry http://localhost:4873/
 
 # Check if binary exists
-if [ -f "node_modules/@eximia-ventures/heimdall/heimdall" ]; then
+if [ -f "node_modules/@hugocapitelli/heimdall/heimdall" ]; then
     echo "✅ Binary found in package"
     
     # Test the binary
     echo "🧪 Testing binary..."
-    if node_modules/@eximia-ventures/heimdall/heimdall --version; then
+    if node_modules/@hugocapitelli/heimdall/heimdall --version; then
         echo "✅ Binary works!"
     else
         echo "❌ Binary failed to execute"
@@ -82,7 +82,7 @@ echo "🧪 Testing MCP server..."
 cat > test-mcp.js << 'EOF'
 const { spawn } = require('child_process');
 
-const server = spawn('node', ['node_modules/@eximia-ventures/heimdall/heimdall-mcp.js'], {
+const server = spawn('node', ['node_modules/@hugocapitelli/heimdall/heimdall-mcp.js'], {
   stdio: ['pipe', 'pipe', 'pipe']
 });
 

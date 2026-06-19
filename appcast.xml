@@ -4,16 +4,16 @@
      xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
     <title>Heimdall</title>
-    <link>https://raw.githubusercontent.com/openclaw/Heimdall/main/appcast.xml</link>
+    <link>https://raw.githubusercontent.com/hugocapitelli/heimdall/main/appcast.xml</link>
     <description>Heimdall macOS app updates (Sparkle)</description>
     <language>en</language>
     <item>
       <title>Heimdall 3.5.3</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.5.3</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.5.3</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.3</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.3</sparkle:releaseNotesLink>
       <pubDate>Sun, 14 Jun 2026 06:05:06 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.5.3/Heimdall-3.5.3.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.5.3/Heimdall-3.5.3.app.zip"
         sparkle:version="3050399"
         sparkle:shortVersionString="3.5.3"
         sparkle:minimumSystemVersion="15.0"
@@ -23,11 +23,11 @@
     </item>
     <item>
       <title>Heimdall 3.5.2</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.5.2</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.5.2</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.2</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.2</sparkle:releaseNotesLink>
       <pubDate>Sat, 13 Jun 2026 08:59:09 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.5.2/Heimdall-3.5.2.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.5.2/Heimdall-3.5.2.app.zip"
         sparkle:version="3050299"
         sparkle:shortVersionString="3.5.2"
         sparkle:minimumSystemVersion="15.0"
@@ -37,11 +37,11 @@
     </item>
     <item>
       <title>Heimdall 3.5.1</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.5.1</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.5.1</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.1</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.1</sparkle:releaseNotesLink>
       <pubDate>Sat, 13 Jun 2026 04:28:54 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.5.1/Heimdall-3.5.1.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.5.1/Heimdall-3.5.1.app.zip"
         sparkle:version="3050199"
         sparkle:shortVersionString="3.5.1"
         sparkle:minimumSystemVersion="15.0"
@@ -51,11 +51,11 @@
     </item>
     <item>
       <title>Heimdall 3.5.0</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.5.0</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.5.0</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.0</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.5.0</sparkle:releaseNotesLink>
       <pubDate>Fri, 12 Jun 2026 08:33:25 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.5.0/Heimdall-3.5.0.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.5.0/Heimdall-3.5.0.app.zip"
         sparkle:version="3050099"
         sparkle:shortVersionString="3.5.0"
         sparkle:minimumSystemVersion="15.0"
@@ -65,11 +65,11 @@
     </item>
     <item>
       <title>Heimdall 3.4.1</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.4.1</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.4.1</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.4.1</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.4.1</sparkle:releaseNotesLink>
       <pubDate>Wed, 10 Jun 2026 04:37:26 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.4.1/Heimdall-3.4.1.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.4.1/Heimdall-3.4.1.app.zip"
         sparkle:version="3040199"
         sparkle:shortVersionString="3.4.1"
         sparkle:minimumSystemVersion="15.0"
@@ -79,11 +79,11 @@
     </item>
     <item>
       <title>Heimdall 3.4.0</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.4.0</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.4.0</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.4.0</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.4.0</sparkle:releaseNotesLink>
       <pubDate>Sun, 07 Jun 2026 07:16:16 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.4.0/Heimdall-3.4.0.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.4.0/Heimdall-3.4.0.app.zip"
         sparkle:version="3040099"
         sparkle:shortVersionString="3.4.0"
         sparkle:minimumSystemVersion="15.0"
@@ -93,11 +93,11 @@
     </item>
     <item>
       <title>Heimdall 3.3.0</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.3.0</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.3.0</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.3.0</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.3.0</sparkle:releaseNotesLink>
       <pubDate>Sun, 31 May 2026 23:35:05 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.3.0/Heimdall-3.3.0.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.3.0/Heimdall-3.3.0.app.zip"
         sparkle:version="3030099"
         sparkle:shortVersionString="3.3.0"
         sparkle:minimumSystemVersion="15.0"
@@ -107,11 +107,11 @@
     </item>
     <item>
       <title>Heimdall 3.2.3</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.2.3</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.2.3</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.3</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.3</sparkle:releaseNotesLink>
       <pubDate>Sun, 24 May 2026 04:29:41 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.2.3/Heimdall-3.2.3.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.2.3/Heimdall-3.2.3.app.zip"
         sparkle:version="3020399"
         sparkle:shortVersionString="3.2.3"
         sparkle:minimumSystemVersion="15.0"
@@ -121,11 +121,11 @@
     </item>
     <item>
       <title>Heimdall 3.2.2</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.2.2</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.2.2</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.2</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.2</sparkle:releaseNotesLink>
       <pubDate>Fri, 22 May 2026 13:53:24 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.2.2/Heimdall-3.2.2.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.2.2/Heimdall-3.2.2.app.zip"
         sparkle:version="3020299"
         sparkle:shortVersionString="3.2.2"
         sparkle:minimumSystemVersion="15.0"
@@ -135,11 +135,11 @@
     </item>
     <item>
       <title>Heimdall 3.2.1</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.2.1</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.2.1</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.1</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.1</sparkle:releaseNotesLink>
       <pubDate>Mon, 18 May 2026 12:49:01 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.2.1/Heimdall-3.2.1.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.2.1/Heimdall-3.2.1.app.zip"
         sparkle:version="1"
         sparkle:shortVersionString="3.2.1"
         sparkle:minimumSystemVersion="15.0"
@@ -149,11 +149,11 @@
     </item>
     <item>
       <title>Heimdall 3.2.0</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.2.0</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.2.0</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.0</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.2.0</sparkle:releaseNotesLink>
       <pubDate>Fri, 15 May 2026 04:35:36 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.2.0/Heimdall-3.2.0.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.2.0/Heimdall-3.2.0.app.zip"
         sparkle:version="1"
         sparkle:shortVersionString="3.2.0"
         sparkle:minimumSystemVersion="15.0"
@@ -163,11 +163,11 @@
     </item>
     <item>
       <title>Heimdall 3.1.2</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.1.2</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.1.2</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.1.2</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.1.2</sparkle:releaseNotesLink>
       <pubDate>Mon, 11 May 2026 06:02:00 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.1.2/Heimdall-3.1.2.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.1.2/Heimdall-3.1.2.app.zip"
         sparkle:version="1"
         sparkle:shortVersionString="3.1.2"
         sparkle:minimumSystemVersion="15.0"
@@ -177,11 +177,11 @@
     </item>
     <item>
       <title>Heimdall 3.1.1</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.1.1</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.1.1</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.1.1</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.1.1</sparkle:releaseNotesLink>
       <pubDate>Mon, 11 May 2026 05:24:18 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.1.1/Heimdall-3.1.1.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.1.1/Heimdall-3.1.1.app.zip"
         sparkle:version="1"
         sparkle:shortVersionString="3.1.1"
         sparkle:minimumSystemVersion="15.0"
@@ -191,11 +191,11 @@
     </item>
     <item>
       <title>Heimdall 3.0.0</title>
-      <link>https://github.com/openclaw/Heimdall/releases/tag/v3.0.0</link>
-      <sparkle:releaseNotesLink>https://github.com/openclaw/Heimdall/releases/tag/v3.0.0</sparkle:releaseNotesLink>
+      <link>https://github.com/hugocapitelli/heimdall/releases/tag/v3.0.0</link>
+      <sparkle:releaseNotesLink>https://github.com/hugocapitelli/heimdall/releases/tag/v3.0.0</sparkle:releaseNotesLink>
       <pubDate>Sun, 10 May 2026 06:19:41 +0000</pubDate>
       <enclosure
-        url="https://github.com/openclaw/Heimdall/releases/download/v3.0.0/Heimdall-3.0.0.app.zip"
+        url="https://github.com/hugocapitelli/heimdall/releases/download/v3.0.0/Heimdall-3.0.0.app.zip"
         sparkle:version="1"
         sparkle:shortVersionString="3.0.0"
         sparkle:minimumSystemVersion="15.0"

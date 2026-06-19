@@ -1,7 +1,7 @@
 class Heimdall < Formula
   desc "Lightning-fast macOS screenshots & AI vision analysis"
-  homepage "https://github.com/openclaw/Heimdall"
-  url "https://github.com/openclaw/Heimdall/releases/download/v3.2.0/heimdall-macos-universal.tar.gz"
+  homepage "https://github.com/hugocapitelli/heimdall"
+  url "https://github.com/hugocapitelli/heimdall/releases/download/v3.2.0/heimdall-macos-universal.tar.gz"
   sha256 "255ded65abdedfc61d0c2e9decfa0eb206c26ca916d1519f16d8f83dcc1af444"
   license "MIT"
   version "3.2.0"

@@ -35,11 +35,11 @@ Examples:
 ```bash
 # Background: target Safari without activating it
 heimdall hotkey cmd,l --app Safari
-heimdall type "github.com/openclaw/Heimdall" --app Safari --return
+heimdall type "github.com/hugocapitelli/heimdall" --app Safari --return
 
 # Foreground: activate/focus first for apps that require a key window
 heimdall hotkey cmd,l --app Safari --foreground --space-switch
-heimdall type "github.com/openclaw/Heimdall" --app Safari --return --foreground
+heimdall type "github.com/hugocapitelli/heimdall" --app Safari --return --foreground
 ```
 
 ## Input primitives

@@ -45,7 +45,7 @@ Use npm when you want the published release:
   "mcpServers": {
     "heimdall": {
       "command": "npx",
-      "args": ["-y", "@eximia-ventures/heimdall", "mcp"]
+      "args": ["-y", "@hugocapitelli/heimdall", "mcp"]
     }
   }
 }
@@ -71,7 +71,7 @@ If your client supports environment variables, add provider and logging settings
   "mcpServers": {
     "heimdall": {
       "command": "npx",
-      "args": ["-y", "@eximia-ventures/heimdall", "mcp"],
+      "args": ["-y", "@hugocapitelli/heimdall", "mcp"],
       "env": {
         "HEIMDALL_AI_PROVIDERS": "openai/gpt-5.5,anthropic/claude-opus-4-8",
         "HEIMDALL_LOG_LEVEL": "info"

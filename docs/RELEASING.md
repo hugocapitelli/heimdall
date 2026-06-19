@@ -6,7 +6,7 @@ read_when:
 
 # Heimdall release checklist
 
-Run from the repository root. Releases publish `@eximia-ventures/heimdall`, universal CLI archives, checksums, and a
+Run from the repository root. Releases publish `@hugocapitelli/heimdall`, universal CLI archives, checksums, and a
 Developer ID signed/notarized `Heimdall.app` with a Sparkle appcast entry.
 
 ## 1. Prepare
@@ -66,18 +66,18 @@ gh release edit v<version> --draft=false
 ```
 
 For beta versions, the script publishes with the `beta` tag. Heimdall beta releases are still the default release, so
-also run `npm dist-tag add @eximia-ventures/heimdall@<version> latest` before publishing the GitHub draft.
+also run `npm dist-tag add @hugocapitelli/heimdall@<version> latest` before publishing the GitHub draft.
 
 ## 5. Verify
 
-- `npm view @eximia-ventures/heimdall@<version>` reports the version, tarball, integrity, and publish time; `latest` points to
+- `npm view @hugocapitelli/heimdall@<version>` reports the version, tarball, integrity, and publish time; `latest` points to
   the new version for stable and beta releases.
 - Git tag and non-draft GitHub Release `v<version>` exist.
 - Release body contains the complete changelog section plus npm metadata and exact CI/test proof.
 - GitHub assets include the CLI archive, npm tarball, app zip, and checksums expected by the script.
 - `appcast.xml` is valid and its newest item points to the new GitHub app zip with matching length and signature.
 - Extracted CLI and app report the new version; codesign, stapler, and Gatekeeper verification pass.
-- A fresh temporary `npx @eximia-ventures/heimdall@<version> --help` succeeds.
+- A fresh temporary `npx @hugocapitelli/heimdall@<version> --help` succeeds.
 - Release and Homebrew workflows complete successfully.
 
 Commit and push the generated `appcast.xml` update if the release script leaves it dirty.

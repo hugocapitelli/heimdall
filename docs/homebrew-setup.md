@@ -42,7 +42,7 @@ For automated updates from the main repository:
 Users can now install Heimdall with:
 
 ```bash
-brew tap steipete/tap
+brew tap hugocapitelli/tap
 brew install heimdall
 ```
 
@@ -92,7 +92,7 @@ git push
 
 ```bash
 # Test from your tap
-brew tap steipete/tap
+brew tap hugocapitelli/tap
 brew install --verbose --debug heimdall
 brew test heimdall
 ```
@@ -149,10 +149,10 @@ cask "heimdall" do
   version "2.0.0"
   sha256 "..."
   
-  url "https://github.com/openclaw/Heimdall/releases/download/v#{version}/Heimdall.app.zip"
+  url "https://github.com/hugocapitelli/heimdall/releases/download/v#{version}/Heimdall.app.zip"
   name "Heimdall"
   desc "Screenshot and AI analysis tool"
-  homepage "https://github.com/openclaw/Heimdall"
+  homepage "https://github.com/hugocapitelli/heimdall"
   
   app "Heimdall.app"
 end
